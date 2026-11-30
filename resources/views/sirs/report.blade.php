@@ -1,3 +1,4 @@
+{{-- Jhon | 2026-11-29 12:19 WITA | UBAH: rollback RL3.2 ke cadangan sebelum juknis atas permintaan Pasek; bukan pengesahan data laporan. --}}
 {{-- Jhon | 2026-11-25 19:52 WITA | TAMBAH: Halaman laporan RL terproteksi sesi; nilai hasil selalu di-escape. --}}
 @extends('layouts.app', ['title' => strtoupper($report).' — '.$title])
 @section('content')

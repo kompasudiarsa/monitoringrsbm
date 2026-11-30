@@ -1,4 +1,5 @@
 <?php
+// Jhon | 2026-11-29 12:19 WITA | UBAH: rollback RL3.2 ke cadangan sebelum juknis atas permintaan Pasek; bukan pengesahan data laporan.
 namespace App\Services;
 use Illuminate\Support\Facades\Http;
 // Jhon | 2026-11-25 19:51 WITA | TAMBAH: Transport GET RL bertanda tangan; query canonical sama dengan URL aktual.

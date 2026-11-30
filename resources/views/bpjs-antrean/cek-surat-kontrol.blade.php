@@ -783,6 +783,8 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
             <div class="filter-field">
                 <label>Status</label>
                 <select name="status">
+                    {{-- Jhon | 2026-11-30 09:09 WITA | TAMBAH: filter penanda SIMRS dan hasil pencarian BPJS valid. --}}
+                    <option value="SURKON_SIMRS_TIDAK_BPJS" {{ $filters['status'] === 'SURKON_SIMRS_TIDAK_BPJS' ? 'selected' : '' }}>Dibuatkan surkon di SIMRS, tidak ditemukan di BPJS</option>
                     <option value="ALL" {{ $filters['status'] === 'ALL' ? 'selected' : '' }}>Semua Status</option>
                     {{-- Jhon | 2026-11-23 18:31 WITA | UBAH: status pembandingan nomor surat, poli, dokter. --}}
                     <option value="ADA_DI_SIMRS" {{ $filters['status'] === 'ADA_DI_SIMRS' ? 'selected' : '' }}>Ada di SIMRS dan BPJS</option>
@@ -849,6 +851,12 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
         <div class="stat-card" style="border:1px solid #fca5a5;background:#fef2f2;color:#991b1b">
             <div class="stat-label">Ada di SIMRS, Tidak Ada di BPJS</div>
             <div class="stat-value">{{ $summary['ada_simrs_tidak_bpjs'] }}</div>
+        </div>
+        {{-- Jhon | 2026-11-30 09:09 WITA | TAMBAH: jumlah kartu unik dan reservasi mengikuti filter aktif. --}}
+        <div class="stat-card" style="border:1px solid #fca5a5;background:#fef2f2;color:#991b1b">
+            <div class="stat-label">Dibuatkan Surkon di SIMRS, Tidak Ditemukan di BPJS</div>
+            <div class="stat-value">{{ $summary['surkon_simrs_tidak_bpjs_pasien'] ?? 0 }} pasien</div>
+            <small>{{ $summary['surkon_simrs_tidak_bpjs_reservasi'] ?? 0 }} reservasi · pasien dihitung dari kartu unik · sesuai periode/filter pencarian BPJS</small>
         </div>
         <div class="stat-card">
             <div class="stat-label">Pengecekan BPJS Gagal</div>
@@ -969,7 +977,20 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
                                 <span class="verification-problem-label" style="display:inline-block;margin-left:6px;color:#334155;font-weight:600" @if(($row['verification_saved'] ?? false) !== true) hidden @endif>{{ ['rujukan'=>'Rujukan','sep'=>'SEP','jadwal_poli'=>'Jadwal Poli','lainnya'=>'Lainnya','kontrol_internal'=>'Kontrol Internal','rujukan_habis'=>'Rujukan Habis','rujuk_internal'=>'Rujuk Internal'][$row['verification_problem'] ?? ''] ?? '' }}</span>
                                 @endif
                             {{-- Jhon | 2026-11-27 12:34 WITA | TAMBAH: tampilkan tindak lanjut hasil verifikasi Ada pada tabel. --}}
+                            {{-- Jhon | 2026-11-30 09:09 WITA | TAMBAH: label langsung di list, bukan hanya rincian yang harus dibuka. --}}
+                            {{-- Jhon | 2026-11-30 09:14 WITA | UBAH: tampilkan Ya/Tidak langsung pada status; nilai kosong bukan dianggap Tidak. --}}
+                            <p class="surkon-simrs-created" style="color:#075985;font-weight:600;margin:6px 0">Dibuatkan surkon BPJS pada SIMRS:
+                            @if(in_array($row['buatsurkon'] ?? null, [true, 1, '1', 'true'], true)) Ya
+                            @elseif(in_array($row['buatsurkon'] ?? null, [false, 0, '0', 'false'], true)) Tidak
+                            @else Belum tersedia
+                            @endif
+                            </p>
                             <p class="verification-bpjs-warning verification-row-warning" @if(($row['verification_saved'] ?? false) !== true || ($row['verification_bpjs'] ?? '') !== 'ada') hidden @endif>⚠ Harus dibuatkan surat kontrol.</p>
+                            {{-- Jhon | 2026-11-28 16:05 WITA | TAMBAH: aksi pembuatan BPJS terpisah dari status verifikasi. --}}
+                            {{-- Jhon | 2026-11-30 09:02 WITA | UBAH: sembunyikan tombol Buat Surat Kontrol atas permintaan Pasek; fitur belum akan digunakan, backend/verifikasi tidak diubah. --}}
+                            @if(false && !empty($row['creation_token']))
+                            <button type="button" class="btn-mini surat-create" data-poli-id="{{ $row['poli_simrs_id'] ?? '' }}" data-doctor-id="{{ $row['dokter_simrs_id'] ?? '' }}" data-poli-name="{{ $row['poli'] ?? '' }}" data-doctor-name="{{ $row['dokter'] ?? '' }}" data-token="{{ $row['creation_token'] }}" data-sep="{{ $row['sep_simrs'] }}" data-poli="{{ $row['kodepoli_simrs'] ?? '' }}" data-date="{{ $row['tanggalreservasi_tampilan'] ?? '' }}">Buat Surat Kontrol</button>
+                            @endif
                             <details class="kontrol-detail">
                                 <summary class="badge kontrol-status-{{ strtolower($row['status']) }}" title="{{ $row['status_label'] }} — Klik untuk melihat rincian"><span class="kontrol-status-text">{{ $row['status_label'] }} ⓘ</span></summary>
                                 <div class="kontrol-explanation">
@@ -1245,6 +1266,182 @@ document.addEventListener('click', async function(event) {
     finally { button.disabled = false; delete modal.dataset.busy; }
 });
 </script>
+{{-- Jhon | 2026-11-28 16:05 WITA | TAMBAH: hanya bagian isian pengiriman BPJS, tanpa form reservasi SIMRS. --}}
+<style>
+/* Jhon | 2026-11-28 17:16 WITA | UBAH: gaya form terisolasi, label vertikal dan kontrol lega di desktop/HP. */
+#surat-create-modal {width:min(580px,94vw);max-height:90vh;padding:0;border:0;border-radius:18px;box-shadow:0 24px 70px #0f172a40;overflow:auto;background:#fff;}
+#surat-create-modal::backdrop {background:#0f172a70;}
+#surat-create-modal .shared-status-header {background:linear-gradient(120deg,#eff6ff,#f0f9ff);border-bottom:1px solid #dbeafe;padding:18px 22px;}
+#surat-create-modal h2 {font-size:18px;color:#0c4a6e;margin:0;}
+#surat-create-form {padding:22px!important;gap:18px!important;color:#334155;}
+#surat-create-form label {display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:600;}
+/* Jhon | 2026-11-28 17:40 WITA | TAMBAH: daftar pencarian terpadu dalam form modal. */
+#surat-create-form .surat-combo {position:relative;min-width:0;}
+#surat-create-form .surat-combo-list {position:relative;max-height:210px;overflow:auto;border:1px solid #cbd5e1;border-radius:9px;background:#fff;box-shadow:0 6px 16px #0f172a12;margin-top:4px;}
+#surat-create-form .surat-combo-option {padding:10px 12px;cursor:pointer;font-weight:400;overflow-wrap:anywhere;}
+#surat-create-form .surat-combo-option:hover,#surat-create-form .surat-combo-option[aria-selected="true"] {background:#e0f2fe;color:#075985;}
+#surat-create-form .surat-select-search {box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;background:white;font:inherit;min-height:40px;}
+#surat-create-form select {box-sizing:border-box;min-height:44px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#0f172a;font:inherit;max-width:100%;}
+#surat-create-form select:focus {outline:2px solid #7dd3fc;outline-offset:2px;border-color:#0284c7;}
+#surat-create-form p {margin:0;font-size:12px;line-height:1.6;color:#64748b;}
+#surat-create-form label:has([name="confirm"]) {display:block;background:#eff6ff;padding:12px;border-radius:10px;line-height:1.6;font-weight:400;}
+#surat-create-form [name="confirm"] {accent-color:#0284c7;vertical-align:middle;margin-right:6px;}
+#surat-create-form [type="submit"] {background:#0284c7;color:white;border:0;border-radius:10px;padding:13px 20px;font-weight:700;cursor:pointer;justify-self:end;}
+#surat-create-form [type="submit"]:disabled {opacity:.5;cursor:not-allowed;}
+#surat-create-form .surat-create-result:not(:empty) {padding:12px;background:#f1f5f9;border-radius:10px;color:#334155;overflow-wrap:anywhere;}
+@media(max-width:480px){#surat-create-form{padding:16px!important;}#surat-create-form [type="submit"]{width:100%;}}
+</style>
+{{-- Jhon | 2026-11-28 17:21 WITA | TAMBAH: popup hasil transaksi membedakan berhasil, ditolak dan hasil belum pasti. --}}
+<dialog id="surat-create-feedback" aria-labelledby="surat-create-feedback-title" style="width:min(440px,90vw);box-sizing:border-box;border:0;border-radius:16px;padding:24px;box-shadow:0 24px 70px #0f172a40">
+<h2 id="surat-create-feedback-title" style="margin:0 0 14px;font-size:20px"></h2>
+<p id="surat-create-feedback-message" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;color:#334155"></p>
+<form method="dialog" style="text-align:right"><button autofocus style="border:0;border-radius:9px;padding:11px 24px;background:#0284c7;color:#fff;font-weight:700;cursor:pointer">Mengerti</button></form>
+</dialog>
+<dialog id="surat-create-modal" class="shared-status-modal" data-draggable-modal>
+<div class="shared-status-header" data-drag-handle><h2>Buat Surat Kontrol BPJS</h2><button type="button" data-modal-close aria-label="Tutup">×</button></div>
+<form id="surat-create-form" style="padding:20px;display:grid;gap:14px">
+<input type="hidden" name="token">
+{{-- Jhon | 2026-11-28 16:45 WITA | UBAH: pilihan berantai SEP, poli, dokter dan jadwal SIMRS. --}}
+<label>No SEP <select name="sep" required style="width:100%"></select></label>
+<label>Poli SIMRS <select name="poliKontrol" required style="width:100%"></select></label>
+<label>Dokter <select name="kodeDokter" required style="width:100%"></select></label>
+<label>Jadwal SIMRS <select name="schedule" required style="width:100%"></select></label>
+<input type="hidden" name="tglRencanaKontrol">
+<p>Jadwal mengikuti tanggal reservasi. Kuota adalah kuota jadwal, bukan jaminan sisa tempat.</p>
+<label><input type="checkbox" name="confirm" required> Buat surat kontrol di BPJS dengan isian di atas (tanpa membuat reservasi SIMRS).</label>
+<p role="status" class="surat-create-result" aria-live="polite"></p>
+<button type="submit" class="btn-mini">Kirim ke BPJS</button>
+</form></dialog>
+<script>
+// Jhon | 2026-11-28 16:05 WITA | TAMBAH: delegasi baris append, cegah kirim ganda dan pertahankan hasil transaksi.
+// Jhon | 2026-11-28 16:45 WITA | TAMBAH: reset pilihan turunan dan abaikan respons lama saat pasien/poli berganti.
+const createForm=document.getElementById('surat-create-form');
+// Jhon | 2026-11-28 17:05 WITA | TAMBAH: default reservasi hanya dipilih jika cocok unik dengan opsi server.
+let createOptionsRevision=0, createSchedules=[], createDefaults={};
+function uniqueCreateOption(options, value, label) {
+ const norm=v=>String(v || '').trim().replace(/\s+/g,' ').toUpperCase();
+ const byValue=value ? options.filter(o=>o.value===String(value)) : [];
+ if(byValue.length===1)return byValue[0];
+ const byLabel=label ? options.filter(o=>norm(o.label)===norm(label)) : [];
+ return byLabel.length===1 ? byLabel[0] : null;
+}
+// Jhon | 2026-11-28 17:37 WITA | TAMBAH: pencarian lokal tidak mengubah pilihan aktif atau mengirim transaksi.
+const createSelectSources=new WeakMap();
+function matchingCreateRows(rows, query, selected) {
+ const term=String(query || '').trim().toLocaleLowerCase();
+ return rows.filter(row=>String(row.value)===selected || !term || String(row.label).toLocaleLowerCase().includes(term) || String(row.value).toLocaleLowerCase().includes(term));
+}
+function renderCreateSelect(select, rows, placeholder, selected='') {
+ select.replaceChildren(); const empty=document.createElement('option');empty.value='';empty.textContent=rows.length ? placeholder : 'Tidak ada pilihan sesuai pencarian';select.appendChild(empty);
+ rows.forEach(row=>{const option=document.createElement('option');option.value=row.value;option.textContent=row.label;if(row.id)option.dataset.id=row.id;if(row.code)option.dataset.code=row.code;select.appendChild(option);});
+ select.value=selected;
+}
+function fillCreateSelect(select, rows, placeholder) {
+ createSelectSources.set(select,{rows,placeholder});
+ const search=select.parentElement.querySelector('.surat-select-search');if(search)search.value='';
+ renderCreateSelect(select,rows,placeholder);
+ createCombos.forEach(combo=>{if(combo.select===select)combo.close();});
+}
+// Jhon | 2026-11-28 17:40 WITA | UBAH: satu combobox klik/ketik, pilihan asli tetap sumber payload dan event berantai.
+const createCombos=[];
+['sep','poliKontrol','kodeDokter','schedule'].forEach(name=>{
+ const select=createForm.elements[name], wrap=document.createElement('div'), input=document.createElement('input'), list=document.createElement('div');
+ wrap.className='surat-combo';input.className='surat-select-search';input.type='text';input.autocomplete='off';
+ input.placeholder='Klik dan ketik untuk mencari…';input.setAttribute('role','combobox');input.setAttribute('aria-expanded','false');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-label','Pilih '+({sep:'SEP',poliKontrol:'poli',kodeDokter:'dokter',schedule:'jadwal'}[name]));
+ list.id='surat-combo-'+name;list.className='surat-combo-list';list.setAttribute('role','listbox');list.hidden=true;input.setAttribute('aria-controls',list.id);
+ select.before(wrap);wrap.append(input,list);select.hidden=true;select.required=false;
+ let shown=[],active=-1;
+ const sync=()=>{input.value=select.value ? select.options[select.selectedIndex]?.textContent || '' : '';};
+ const close=()=>{list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');sync();};
+ const paint=()=>{
+ list.replaceChildren();shown.forEach((row,index)=>{const option=document.createElement('div');option.id=list.id+'-'+index;option.setAttribute('role','option');option.setAttribute('aria-selected',String(index===active));option.className='surat-combo-option';option.textContent=row.label;
+ option.addEventListener('mousedown',e=>e.preventDefault());option.addEventListener('click',()=>choose(index));list.appendChild(option);});
+ if(!shown.length){const empty=document.createElement('div');empty.className='surat-combo-option';empty.textContent='Tidak ada hasil';list.appendChild(empty);}
+ if(active>=0){input.setAttribute('aria-activedescendant',list.id+'-'+active);list.children[active]?.scrollIntoView({block:'nearest'});}
+ };
+ const choose=index=>{const row=shown[index];if(!row)return;const options=[...select.options];const found=options.findIndex(o=>o.value===String(row.value) && (!row.id || o.dataset.id===String(row.id)));if(found<0)return;select.selectedIndex=found;close();select.dispatchEvent(new Event('change'));};
+ const open=query=>{createCombos.forEach(combo=>{if(combo.select!==select)combo.close();});const source=createSelectSources.get(select);shown=matchingCreateRows(source?.rows || [],query,'');active=-1;list.hidden=false;input.setAttribute('aria-expanded','true');paint();};
+ input.addEventListener('focus',()=>{open('');input.select();});input.addEventListener('click',()=>{if(list.hidden){open('');input.select();}});
+ input.addEventListener('input',()=>open(input.value));input.addEventListener('blur',close);
+ input.addEventListener('keydown',event=>{if(event.isComposing)return;if(event.key==='Escape'){event.preventDefault();close();}else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();if(list.hidden)open('');active=Math.max(0,Math.min(shown.length-1,active+(event.key==='ArrowDown'?1:-1)));paint();}else if(event.key==='Enter'){event.preventDefault();if(!list.hidden&&active>=0)choose(active);}});
+ select.addEventListener('change',sync);createCombos.push({select,sync,close});
+});
+async function loadCreateOptions(poli, automatic=false) {
+ const revision=++createOptionsRevision, form=createForm, feedback=form.querySelector('.surat-create-result');
+ form.querySelector('[type="submit"]').disabled=true;feedback.textContent='Memuat pilihan…';
+ const csrf=document.querySelector('#monitoring-logout [name="_token"]');
+ try {
+ const response=await fetch("{{ route('bpjs-antrean.surat-kontrol-pilihan') }}",{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':csrf.value},body:JSON.stringify({token:form.elements.token.value,poli:poli || null})});
+ const json=await response.json();if(revision!==createOptionsRevision)return;if(!response.ok)throw Error(json.message || 'Pilihan gagal dimuat.');
+ if(!poli){
+ fillCreateSelect(form.elements.sep,json.seps || [],'Pilih SEP');
+ fillCreateSelect(form.elements.poliKontrol,(json.polis || []).map(p=>({value:String(p.id),id:String(p.id),code:String(p.kodepoli),label:p.nama+' ('+p.kodepoli+')'})),'Pilih poli SIMRS');
+ if(automatic){
+ const sep=uniqueCreateOption(json.seps || [],createDefaults.sep,'');if(sep)form.elements.sep.value=sep.value;
+ // Jhon | 2026-11-28 19:00 WITA | UBAH: ID/nama ruangan reservasi, tidak memakai kode BPJS sebagai identitas pilihan.
+ const poliChoice=uniqueCreateOption((json.polis || []).map(p=>({value:String(p.id),label:p.nama,id:String(p.id)})),createDefaults.poliId,createDefaults.poliId ? '' : createDefaults.poliName);
+ if(poliChoice){form.elements.poliKontrol.value=poliChoice.value;await loadCreateOptions(poliChoice.id,true);return;}
+ }
+ }
+ else {createSchedules=json.schedules || [];const doctors=new Map();createSchedules.forEach(s=>doctors.set(s.doctor,s.name));fillCreateSelect(form.elements.kodeDokter,[...doctors].map(([value,label])=>({value,label})),'Pilih dokter');
+ // Jhon | 2026-11-28 17:16 WITA | UBAH: prioritaskan ID dokter reservasi; nama hanya fallback bila ID tidak tersedia.
+ if(automatic){
+ const matchedIds=[...new Set(createSchedules.filter(s=>createDefaults.doctorId && s.doctorId===createDefaults.doctorId).map(s=>s.doctor))];
+ const doctor=createDefaults.doctorId ? (matchedIds.length===1 ? {value:matchedIds[0]} : null) : uniqueCreateOption([...doctors].map(([value,label])=>({value,label})),'',createDefaults.doctorName);
+ if(doctor){form.elements.kodeDokter.value=doctor.value;form.elements.kodeDokter.dispatchEvent(new Event('change'));}
+ }
+ }
+ feedback.textContent=poli && !createSchedules.length ? 'Tidak ada jadwal dengan mapping dokter BPJS pada poli dan tanggal reservasi ini.' : '';
+ form.querySelector('[type="submit"]').disabled=false;
+ }catch(error){if(revision===createOptionsRevision)feedback.textContent=error.message;}
+ finally {if(revision===createOptionsRevision)createCombos.forEach(combo=>combo.sync());}
+}
+document.addEventListener('click', function(event) {
+ const button=event.target.closest('.surat-create'); if(!button || createForm.dataset.busy)return;
+ createForm.reset();createForm.elements.token.value=button.dataset.token;createSchedules=[];
+ createDefaults={sep:button.dataset.sep,poli:button.dataset.poli,poliId:button.dataset.poliId,poliName:button.dataset.poliName,doctorName:button.dataset.doctorName,doctorId:button.dataset.doctorId,date:button.dataset.date};
+ ['sep','poliKontrol','kodeDokter','schedule'].forEach(name=>fillCreateSelect(createForm.elements[name],[],'Pilih '+name));
+ document.getElementById('surat-create-modal').showModal();loadCreateOptions(null,true);
+});
+createForm.elements.poliKontrol.addEventListener('change',function(){
+ createSchedules=[];createForm.elements.tglRencanaKontrol.value='';
+ fillCreateSelect(createForm.elements.kodeDokter,[],'Pilih dokter');fillCreateSelect(createForm.elements.schedule,[],'Pilih jadwal');
+ const option=this.options[this.selectedIndex];if(option && option.dataset.id)loadCreateOptions(option.dataset.id);else ++createOptionsRevision;
+});
+createForm.elements.kodeDokter.addEventListener('change',function(){
+ createForm.elements.tglRencanaKontrol.value='';fillCreateSelect(createForm.elements.schedule,createSchedules.filter(s=>s.doctor===this.value).map(s=>({value:s.id,label:s.date+' | '+s.start+'–'+s.end+' | Kuota '+s.quota})),'Pilih jadwal');
+ const choices=createSchedules.filter(s=>s.doctor===this.value && s.date===createDefaults.date);
+ if(choices.length===1){createForm.elements.schedule.value=choices[0].id;createForm.elements.schedule.dispatchEvent(new Event('change'));}
+ createCombos.forEach(combo=>combo.sync());
+});
+createForm.elements.schedule.addEventListener('change',function(){const choice=createSchedules.find(s=>s.id===this.value);createForm.elements.tglRencanaKontrol.value=choice ? choice.date : '';});
+// Jhon | 2026-11-28 17:21 WITA | TAMBAH: tidak menampilkan sukses hanya karena HTTP 200; nomor surat wajib tersedia.
+function showSuratCreateFeedback(kind, message) {
+ const modal=document.getElementById('surat-create-feedback');
+ const title=document.getElementById('surat-create-feedback-title');
+ title.textContent=kind==='success' ? '✓ Surat kontrol berhasil dibuat' : (kind==='uncertain' ? '⚠ Hasil belum dapat dipastikan' : '✕ Surat kontrol belum berhasil');
+ title.style.color=kind==='success' ? '#15803d' : (kind==='uncertain' ? '#a16207' : '#b91c1c');
+ document.getElementById('surat-create-feedback-message').textContent=message;
+ if(!modal.open)modal.showModal();
+}
+document.getElementById('surat-create-form').addEventListener('submit', async function(event) {
+ event.preventDefault(); if(this.dataset.busy || !this.reportValidity()) return;
+ const missing=createCombos.find(combo=>!combo.select.value);if(missing){missing.select.previousElementSibling.querySelector('input').focus();this.querySelector('.surat-create-result').textContent='Pilih SEP, poli, dokter dan jadwal dari daftar terlebih dahulu.';return;}
+ const csrf=document.querySelector('#monitoring-logout [name="_token"]'); if(!csrf) return;
+ this.dataset.busy='1'; const button=this.querySelector('[type="submit"]'), result=this.querySelector('.surat-create-result');button.disabled=true;
+ result.textContent='Mengirim ke BPJS…'; let retry=false;
+ try {
+ const response=await fetch("{{ route('bpjs-antrean.surat-kontrol-buat') }}",{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':csrf.value},body:JSON.stringify({token:this.elements.token.value,poliSimrs:this.elements.poliKontrol.value,poliKontrol:this.elements.poliKontrol.options[this.elements.poliKontrol.selectedIndex].dataset.code,kodeDokter:this.elements.kodeDokter.value,tglRencanaKontrol:this.elements.tglRencanaKontrol.value,confirm:this.elements.confirm.checked,noSEP:this.elements.sep.value,schedule:this.elements.schedule.value})});
+ const json=await response.json(); retry=response.status===422;
+ result.textContent=(json.message || 'Hasil pengiriman belum tersedia.')+(json.number ? ' Nomor surat: '+json.number+' — muat ulang daftar untuk pembandingan terbaru.' : '');
+ const success=response.ok && typeof json.number==='string' && json.number.trim()!=='';
+ const kind=success ? 'success' : (response.status>=500 || response.status===409 || response.ok ? 'uncertain' : 'error');
+ showSuratCreateFeedback(kind,result.textContent);
+ } catch(error) {result.textContent='Hasil pengiriman belum dapat dipastikan. Periksa BPJS/VClaim sebelum mengulang.';showSuratCreateFeedback('uncertain',result.textContent);}
+ finally {delete this.dataset.busy;button.disabled=!retry;}
+});
+</script>
+
 @endsection
 <script>
     document.addEventListener('DOMContentLoaded', function() {

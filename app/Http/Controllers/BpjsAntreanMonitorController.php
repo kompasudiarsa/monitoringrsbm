@@ -894,7 +894,19 @@ class BpjsAntreanMonitorController extends Controller
                     'norec'=>(string) $norecWajib, 'session'=>hash('sha256', $request->session()->getId()), 'expires'=>time()+7200,
                 ]));
             }
+            // Jhon | 2026-11-28 16:05 WITA | TAMBAH: grant pembuatan terikat baris/sesi; hanya saat pencarian BPJS valid dan belum ditemukan surat.
+            $creationToken = null;
+            if ($bpjsComparisonValid && empty($noSuratBpjs) && in_array($status, ['BELUM_ADA_SURAT_KONTROL', 'ADA_SIMRS_TIDAK_BPJS'], true)
+                && preg_match('/^[A-Za-z0-9]{19}$/', (string) data_get($row, 'nosepasal'))) {
+                $creationToken = \Illuminate\Support\Facades\Crypt::encryptString(json_encode([
+                    'reservationDate'=>$formatTanggalSurkon($tanggalReservasi, 'Y-m-d'), 'card'=>$noKartuSimrs, 'sep'=>(string) data_get($row, 'nosepasal'), 'session'=>hash('sha256', $request->session()->getId()), 'expires'=>time()+3600,
+                ]));
+            }
             $hasil[] = [
+                // Jhon | 2026-11-30 09:09 WITA | TAMBAH: satu predikat dipakai label, filter, dan hitungan sebelum pagination.
+                'surkon_simrs_created' => $matcher->simrsCreated(data_get($row, 'buatsurkon')),
+                'surkon_simrs_missing_bpjs' => $matcher->simrsCreatedWithoutBpjs(data_get($row, 'buatsurkon'), $bpjsComparisonValid, $noKartuSimrs, $tanggalPembanding, $noSuratBpjs),
+                'creation_token' => $creationToken,
                 'verification_token' => $verificationToken,
                 'verification_norec' => (string) $norecWajib,
                 // Jhon | 2026-11-27 11:14 WITA | TAMBAH: null membedakan gagal baca dari belum tersimpan.
@@ -939,6 +951,10 @@ class BpjsAntreanMonitorController extends Controller
                 'tanggal_pembanding' => $tanggalPembanding,
 
                 'poli' => data_get($row, 'poli') ?: data_get($row, 'namaruangan'),
+                // Jhon | 2026-11-28 17:16 WITA | TAMBAH: ID dokter reservasi untuk pemilihan pasti, bukan hanya nama.
+                // Jhon | 2026-11-28 19:00 WITA | TAMBAH: identitas ruangan SIMRS terpisah dari kode BPJS yang dapat sama.
+                'poli_simrs_id' => data_get($row, 'objectruanganfk'),
+                'dokter_simrs_id' => data_get($row, 'objectpegawaifk'),
                 'dokter' => data_get($row, 'namadokter') ?: data_get($row, 'namalengkap'),
                 'jenis' => data_get($row, 'jenis'),
                 'type' => data_get($row, 'type'),
@@ -974,6 +990,8 @@ class BpjsAntreanMonitorController extends Controller
             ->when($statusFilter !== 'ALL', function ($items) use ($statusFilter) {
                 // Jhon | 2026-11-27 11:35 WITA | TAMBAH: dua filter verifikasi sebelum hitungan/pagination, null tidak dianggap belum.
                 // Jhon | 2026-11-27 12:34 WITA | TAMBAH: filter jawaban petugas tersimpan, terpisah dari pencocokan otomatis BPJS.
+                // Jhon | 2026-11-30 09:09 WITA | TAMBAH: filter khusus buatsurkon true; status verifikasi manual tidak menentukan hasil BPJS.
+                if ($statusFilter === 'SURKON_SIMRS_TIDAK_BPJS') return $items->where('surkon_simrs_missing_bpjs', true);
                 if (in_array($statusFilter, ['VERIFIKASI_SURAT_ADA','VERIFIKASI_SURAT_TIDAK'], true)) {
                     $answer = $statusFilter === 'VERIFIKASI_SURAT_ADA' ? 'ada' : 'tidak';
                     return $items->filter(function ($item) use ($answer) {
@@ -1030,6 +1048,9 @@ class BpjsAntreanMonitorController extends Controller
             ->values();
 
         $summary = [
+            // Jhon | 2026-11-30 09:09 WITA | TAMBAH: hitung pasien berdasarkan kartu unik pada seluruh hasil filter, bukan halaman scroll.
+            'surkon_simrs_tidak_bpjs_pasien' => $hasilCollection->where('surkon_simrs_missing_bpjs', true)->pluck('nobpjs')->unique()->count(),
+            'surkon_simrs_tidak_bpjs_reservasi' => $hasilCollection->where('surkon_simrs_missing_bpjs', true)->count(),
             'total_simrs' => $hasilCollection->count(),
             // Jhon | 2026-11-23 18:31 WITA | UBAH: ringkasan sesuai, berbeda, ambigu, belum verifikasi, dan gagal.
             // Jhon | 2026-11-28 14:50 WITA | TAMBAH: rekap selisih SIMRS/BPJS dan kegagalan pengecekan.

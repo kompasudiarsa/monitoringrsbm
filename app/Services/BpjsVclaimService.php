@@ -42,9 +42,38 @@ class BpjsVclaimService
         return $this->get(($hospital ? '/Rujukan/RS/' : '/Rujukan/') . rawurlencode($number));
     }
 
+    // Jhon | 2026-11-28 16:44 WITA | TAMBAH: SEP pilihan mengikuti histori pelayanan 90 hari seperti form SIMRS.
+    public function kontrolSepHistory(string $card): array
+    {
+        return $this->get('/monitoring/HistoriPelayanan/NoKartu/'.rawurlencode($card).'/tglMulai/'.now()->subDays(90)->format('Y-m-d').'/tglAkhir/'.now()->format('Y-m-d'));
+    }
+
     public function getSepDetail(string $noSep): array
     {
         return $this->get('/SEP/' . rawurlencode($noSep));
+    }
+
+    // Jhon | 2026-11-28 16:05 WITA | TAMBAH: insert BPJS satu kali tanpa retry transaksi tulis.
+    public function createSuratKontrol(array $request): array
+    {
+        $timestamp = (string) time();
+        try {
+            // Jhon | 2026-11-29 04:54 WITA | UBAH: samakan wire format bridging SIMRS: body JSON mentah, header form-urlencoded; bukan asForm().
+            $headers=$this->headers($timestamp);
+            $headers['Content-Type']='application/x-www-form-urlencoded';
+            $body=json_encode(['request'=>$request], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            $response = Http::timeout(30)->withHeaders($headers)
+                ->withOptions(['allow_redirects'=>false])
+                ->withBody($body, 'application/x-www-form-urlencoded')
+                ->send('POST', $this->baseUrl . '/RencanaKontrol/insert');
+            $json = $response->json();
+            // Jhon | 2026-11-28 18:36 WITA | UBAH: simpan status transport dan kategori error tanpa exception/response mentah.
+            if (!is_array($json)) return ['uncertain'=>true,'reason'=>'invalid_json','http_status'=>$response->status()];
+            $decoded=$this->decodeBpjsResponse($json, $timestamp);
+            $decoded['http_status']=$response->status();
+            return $decoded;
+        } catch (\Illuminate\Http\Client\ConnectionException $e) { return ['uncertain'=>true,'reason'=>'connection']; }
+        catch (\Throwable $e) { return ['uncertain'=>true,'reason'=>'processing']; }
     }
 
     protected function get(string $endpoint): array

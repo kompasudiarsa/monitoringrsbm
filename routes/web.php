@@ -210,3 +210,9 @@ Route::post('/bpjs-antrean/surat-kontrol-rujukan', [BpjsAntreanMonitorController
 
 // Jhon | 2026-11-27 11:06 WITA | TAMBAH: simpan verifikasi melalui middleware web sesi/CSRF.
 Route::post('/bpjs-antrean/surat-kontrol-verifikasi', [\App\Http\Controllers\SuratKontrolVerificationController::class, 'save'])->middleware('throttle:30,1')->name('bpjs-antrean.surat-kontrol-verifikasi');
+
+// Jhon | 2026-11-28 16:05 WITA | TAMBAH: insert surkon dilindungi sesi web, CSRF, throttle dan grant baris.
+Route::post('/bpjs-antrean/surat-kontrol-buat', [\App\Http\Controllers\SuratKontrolCreateController::class, 'store'])->middleware('throttle:5,1')->name('bpjs-antrean.surat-kontrol-buat');
+
+// Jhon | 2026-11-28 16:44 WITA | TAMBAH: opsi pembuatan terproteksi sesi dan CSRF.
+Route::post('/bpjs-antrean/surat-kontrol-pilihan', [\App\Http\Controllers\SuratKontrolCreateController::class, 'options'])->middleware('throttle:30,1')->name('bpjs-antrean.surat-kontrol-pilihan');

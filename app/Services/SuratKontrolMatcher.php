@@ -5,6 +5,17 @@ namespace App\Services;
 // Jhon | 2026-11-23 18:31 WITA | TAMBAH: pencocokan konservatif kandidat kartu/tanggal tanpa memilih surat pertama.
 class SuratKontrolMatcher
 {
+    // Jhon | 2026-11-30 09:09 WITA | TAMBAH: penanda eksplisit SIMRS dan ketiadaan BPJS hanya setelah pemeriksaan valid.
+    public function simrsCreated($flag): bool
+    {
+        return in_array($flag, [true, 1, '1', 'true'], true);
+    }
+
+    public function simrsCreatedWithoutBpjs($flag, bool $valid, string $card, ?string $date, $bpjsNumber): bool
+    {
+        return $this->simrsCreated($flag) && $valid && $card !== '' && !empty($date) && empty($bpjsNumber);
+    }
+
     private function value($row, array $keys): string
     {
         foreach ($keys as $key) {

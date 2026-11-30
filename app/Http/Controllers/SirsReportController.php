@@ -1,4 +1,5 @@
 <?php
+// Jhon | 2026-11-29 12:19 WITA | UBAH: rollback RL3.2 ke cadangan sebelum juknis atas permintaan Pasek; bukan pengesahan data laporan.
 namespace App\Http\Controllers;
 use App\Services\SirsReportClient;
 use Illuminate\Http\Request;
@@ -55,7 +56,11 @@ class SirsReportController extends Controller
                     if ($report === 'rl3-11-detail') $query['idkonten'] = (int)$request->query('idkonten');
                     // Jhon | 2026-11-25 21:16 WITA | TAMBAH: periode khusus RL3.2 mengikuti filter rentang tanggal v1.
                     if ($report === 'rl3-2') foreach (['tglAwal','tglAkhir'] as $dateKey) if ($request->filled($dateKey)) $query[$dateKey] = $request->query($dateKey);
-                    try { $data = $client->fetch($report, $query); }
+                    // Jhon | 2026-11-29 08:43 WITA | UBAH: hitung saldo RL3.2 sebelum render/cetak/ekspor menggunakan payload sama.
+                    try {
+                        $data = $client->fetch($report, $query);
+                        if ($report === 'rl3-2') $data = (new \App\Services\Rl32ClosingBalance())->apply($data);
+                    }
                     catch (\DomainException $e) { $error = $e->getMessage(); }
                     catch (\Throwable $e) { $error = 'Terjadi kesalahan pemrosesan laporan. Silakan hubungi pengelola.'; }
                 }

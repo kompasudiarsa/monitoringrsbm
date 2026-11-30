@@ -66,6 +66,12 @@ class SimrsJadwalDokterService
         );
     }
 
+    // Jhon | 2026-11-28 16:44 WITA | TAMBAH: daftar jadwal aktif poli dalam 90 hari; respons asli SIMRS.
+    public function kontrolSchedules(int $poli, ?string $tanggal = null): array
+    {
+        return $this->getJson('/sysadmin/master-jadwal-dokter', ['statusenabled'=>'true','objectruanganfk'=>$poli,'tglAwal'=>$tanggal ?? now()->format('Y-m-d'),'tglAkhir'=>$tanggal ?? now()->addDays(90)->format('Y-m-d')], 'jadwal poli SIMRS');
+    }
+
     private function getJson(
         string $path,
         array $query,

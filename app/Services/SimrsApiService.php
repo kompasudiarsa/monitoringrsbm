@@ -20,7 +20,8 @@ class SimrsApiService
 
 
 
-    public function listRuanganRawatJalan(string $query = ''): array
+    // Jhon | 2026-11-28 17:28 WITA | UBAH: opsi semua memakai endpoint tanpa batas 25, default fitur lain tetap.
+    public function listRuanganRawatJalan(string $query = '', bool $semua = false): array
     {
         try {
             $headers = [
@@ -38,7 +39,7 @@ class SimrsApiService
             $response = Http::timeout(25)
                 ->retry(2, 500)
                 ->withHeaders($headers)
-                ->get($this->baseUrl . '/service/registrasi/list-ruangan-rawat-jalan', [
+                ->get($this->baseUrl . ($semua ? '/service/registrasi/list-ruangan-rawat-jalan-semua' : '/service/registrasi/list-ruangan-rawat-jalan'), [
                     'query' => $query,
                 ]);
 
@@ -70,20 +71,20 @@ class SimrsApiService
             ];
         }
     }
-    public function poliBpjsOptions(string $query = ''): array
+    public function poliBpjsOptions(string $query = '', bool $semua = false): array
     {
-        $response = $this->listRuanganRawatJalan($query);
+        $response = $this->listRuanganRawatJalan($query, $semua);
 
-        $list = data_get($response, 'response.ruangan_RJ', []);
+        $list = data_get($response, 'response.ruangan_RJ', data_get($response, 'ruangan_RJ', []));
 
         if (!is_array($list)) {
             $list = [];
         }
 
         return collect($list)
-            ->filter(function ($item) {
+            ->filter(function ($item) use ($semua) {
                 return is_array($item)
-                    && data_get($item, 'statusenabled') === true;
+                    && ($semua ? in_array(data_get($item, 'statusenabled'), [true, 1, '1', 'true', 't'], true) : data_get($item, 'statusenabled') === true);
             })
             ->map(function ($item) {
                 $kodeSpesialisBpjs = data_get($item, 'kdspesialisbpjs')

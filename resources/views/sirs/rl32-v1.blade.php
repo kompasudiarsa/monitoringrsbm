@@ -1,3 +1,8 @@
+{{-- Jhon | 2026-11-29 12:19 WITA | UBAH: rollback RL3.2 ke cadangan sebelum juknis atas permintaan Pasek; bukan pengesahan data laporan. --}}
+{{-- Jhon | 2026-11-29 08:43 WITA | TAMBAH: jelaskan saldo hasil rumus serta selisih terhadap API. --}}
+<p class="muted">Pasien akhir bulan = awal + masuk + pindahan − dipindahkan − keluar hidup − seluruh kematian. Hasil ini merupakan saldo komponen rekap.</p>
+@if(!empty($data['warnings']['saldo_akhir_dihitung_ulang']))<p role="alert" class="error">{{ $data['warnings']['saldo_akhir_dihitung_ulang'] }} baris memiliki saldo hitung berbeda dari nilai API. Kolom pasien akhir bulan memakai hasil perhitungan komponen; verifikasi komponen sumber sebelum pengesahan.</p>@endif
+@if(!empty($data['warnings']['saldo_akhir_komponen_kosong']))<p role="alert" class="error">{{ $data['warnings']['saldo_akhir_komponen_kosong'] }} baris belum dapat dihitung karena komponen kosong/tidak valid; ditampilkan tanda hubung, bukan nol.</p>@endif
 {{-- Jhon | 2026-11-25 21:17 WITA | TAMBAH: 21 kolom dan header RL3.2 sesuai kegiatan-pelayanan-ranap-v1. --}}
 {{-- Jhon | 2026-11-25 21:30 WITA | TAMBAH: kelengkapan mapping dan klasifikasi tidak disembunyikan sebagai nol valid. --}}
 @if(!empty($data['warnings']['ruangan_khusus_belum_mapping']))<p role="alert" class="error">Ada {{ $data['warnings']['ruangan_khusus_belum_mapping'] }} ruangan khusus yang belum memiliki mapping RL3.2. Pemisahan layanan belum lengkap; verifikasi mapping sebelum menggunakan laporan.</p>@endif
