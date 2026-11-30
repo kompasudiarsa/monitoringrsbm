@@ -653,9 +653,10 @@ class BpjsAntreanMonitorController extends Controller
         ]);
     }
 
+    // Jhon | 2026-11-30 11:39 WITA | UBAH: hanya list surat kontrol beralih ke API-SIMRS; dashboard/antrean lainnya tetap.
     public function cekSuratKontrol(
         Request $request,
-        SimrsRiwayatKontrolService $simrs,
+        \App\Services\SuratKontrolSimrsClient $simrs,
         BpjsVclaimService $vclaim
     ) {
         $dari = $request->get('dari', now()->format('Y-m-d'));
@@ -670,9 +671,15 @@ class BpjsAntreanMonitorController extends Controller
         $filterBpjs = $kategori === 'tglentri' ? 1 : 2;
 
         $statusFilter = $request->get('status', 'ALL');
+        // Jhon | 2026-11-30 14:10 WITA | TAMBAH: filter pelayanan independen dari status surat, input dibatasi kode API.
+        $request->validate(['status_registrasi' => 'nullable|string|in:ALL,BELUM_REGISTRASI,BELUM_DIPERIKSA,SEDANG_DIPERIKSA,SELESAI,CLOSING,AMBIGU,DATA_PENCOCOKAN_KOSONG,TIDAK_TERSEDIA']);
+        // Jhon | 2026-11-30 14:17 WITA | UBAH: default registrasi sudah closing; ALL eksplisit tetap menampilkan semua.
+        $statusRegistrasi = $request->query('status_registrasi') ?: 'CLOSING';
         $keyword = trim((string) $request->get('keyword', ''));
         $poliFilter = trim((string) $request->get('poli', ''));
         $dokterFilter = trim((string) $request->get('dokter', ''));
+        // Jhon | 2026-11-30 13:52 WITA | TAMBAH: Semua data hanya menonaktifkan pengecualian poli, filter lain tetap.
+        $semuaData = $request->query('semua_data') === '1';
         // Jhon | 2026-11-23 20:34 WITA | UBAH: filter jenis dan Mobile JKN dihapus; parameter lama tidak diterapkan.
         // Jhon | 2026-11-23 18:17 WITA | UBAH: halaman ini khusus reservasi BPJS Kesehatan.
         $kelompokPasienFilter = 'BPJS';
@@ -905,6 +912,12 @@ class BpjsAntreanMonitorController extends Controller
             }
             $hasil[] = [
                 // Jhon | 2026-11-30 09:09 WITA | TAMBAH: satu predikat dipakai label, filter, dan hitungan sebelum pagination.
+                // Jhon | 2026-11-30 12:29 WITA | TAMBAH: pengecualian berdasar poli reservasi SIMRS, bukan poli hasil pencocokan BPJS.
+                'surkon_excluded_poli' => $matcher->excludedReservationPoli(data_get($row, 'namaruangan'), data_get($row, 'poli')),
+                // Jhon | 2026-11-30 13:59 WITA | TAMBAH: teruskan status registrasi sumber tanpa mengubah status pencocokan surat BPJS.
+                'registrasi_status' => data_get($row, 'registrasi_status'),
+                'noregistrasi' => data_get($row, 'noregistrasi'),
+                'isclosing' => data_get($row, 'isclosing'),
                 'surkon_simrs_created' => $matcher->simrsCreated(data_get($row, 'buatsurkon')),
                 'surkon_simrs_missing_bpjs' => $matcher->simrsCreatedWithoutBpjs(data_get($row, 'buatsurkon'), $bpjsComparisonValid, $noKartuSimrs, $tanggalPembanding, $noSuratBpjs),
                 'creation_token' => $creationToken,
@@ -985,8 +998,17 @@ class BpjsAntreanMonitorController extends Controller
         };
         // Jhon | 2026-11-23 18:17 WITA | UBAH: batasi BPJS sebelum filter, ringkasan, dan pagination.
         $hasilCollection = collect($hasil)
+            // // Jhon | 2026-11-30 12:29 WITA | TAMBAH: keluarkan poli dari list/filter/ringkasan/scroll/ekspor lewat collection yang sama; sumber tetap.
+            // Jhon | 2026-11-30 13:52 WITA | UBAH: centang Semua data mengikutkan poli yang dikecualikan sebelum hitungan/pagination/ekspor.
+            ->reject(function ($item) use ($semuaData) { return !$semuaData && !empty($item['surkon_excluded_poli']); })
             ->filter(function ($item) use ($normalizeKelompokPasien) {
                 return $normalizeKelompokPasien($item['kelompokpasien'] ?? '') === 'BPJS';
+            })
+            // Jhon | 2026-11-30 14:10 WITA | TAMBAH: filter status registrasi sebelum ringkasan/ekspor/pagination; null bukan belum registrasi.
+            ->when($statusRegistrasi !== 'ALL', function ($items) use ($statusRegistrasi) {
+                return $items->filter(function ($item) use ($statusRegistrasi) {
+                    return (data_get($item, 'registrasi_status.code') ?: 'TIDAK_TERSEDIA') === $statusRegistrasi;
+                });
             })
             ->when($statusFilter !== 'ALL', function ($items) use ($statusFilter) {
                 // Jhon | 2026-11-27 11:35 WITA | TAMBAH: dua filter verifikasi sebelum hitungan/pagination, null tidak dianggap belum.
@@ -1061,6 +1083,9 @@ class BpjsAntreanMonitorController extends Controller
             'tidak_sesuai' => $hasilCollection->whereIn('status', ['TIDAK_SESUAI', 'TIDAK_DITEMUKAN_BPJS'])->count(),
             'belum_verifikasi' => $hasilCollection->whereIn('status', ['AMBIGU', 'BELUM_TERVERIFIKASI', 'BPJS_GAGAL'])->count(),
             'ada_di_bpjs_belum_simrs' => $hasilCollection->where('status', 'ADA_DI_BPJS_BELUM_SIMRS')->count(),
+            // Jhon | 2026-11-30 13:48 WITA | TAMBAH: ringkasan belum/sudah verifikasi memakai syarat sama dengan filter tersimpan; null bukan belum verifikasi.
+            'belum_surat_belum_verifikasi' => $hasilCollection->filter(function ($item) { return $item['status'] === 'BELUM_ADA_SURAT_KONTROL' && !empty($item['verification_token']) && ($item['verification_saved'] ?? null) === false; })->count(),
+            'belum_surat_sudah_verifikasi' => $hasilCollection->filter(function ($item) { return $item['status'] === 'BELUM_ADA_SURAT_KONTROL' && !empty($item['verification_token']) && ($item['verification_saved'] ?? null) === true; })->count(),
             'belum_ada_surat_kontrol' => $hasilCollection->where('status', 'BELUM_ADA_SURAT_KONTROL')->count(),
             'data_tidak_lengkap' => $hasilCollection->where('status', 'DATA_TIDAK_LENGKAP')->count(),
         ];
@@ -1082,8 +1107,11 @@ class BpjsAntreanMonitorController extends Controller
             'dari' => $dari,
             'sampai' => $sampai,
             'kategori' => $kategori,
+            // Jhon | 2026-11-30 13:52 WITA | TAMBAH: pertahankan pilihan lingkup pada form dan ekspor.
+            'semua_data' => $semuaData,
             'filter_bpjs' => $filterBpjs,
             'status' => $statusFilter,
+            'status_registrasi' => $statusRegistrasi,
             'keyword' => $keyword,
             'poli' => $poliFilter,
             'dokter' => $dokterFilter,

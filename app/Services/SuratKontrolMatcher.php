@@ -7,14 +7,28 @@ namespace App\Services;
 class SuratKontrolMatcher
 {
     // Jhon | 2026-11-30 09:09 WITA | TAMBAH: penanda eksplisit SIMRS dan ketiadaan BPJS hanya setelah pemeriksaan valid.
+    // Jhon | 2026-11-30 12:29 WITA | TAMBAH: pengecualian empat nama poli reservasi yang disetujui, cocok utuh setelah normalisasi huruf/spasi.
+    public function excludedReservationPoli($room, $display = null): bool
+    {
+        // Jhon | 2026-11-30 13:43 WITA | UBAH: tambahkan Poli Fisioterapi ke pengecualian surkon sesuai permintaan Pasek.
+        $excluded=['POLI ONKOLOGI RADIASI','PELAYANAN ONKOLOGI RADIASI','UNIT RADIOTERAPI','KEMOTERAPI','POLI FISIOTERAPI'];
+        foreach ([$room, $display] as $name) {
+            if (!is_string($name)) continue;
+            $name=mb_strtoupper(trim(preg_replace('/\s+/u',' ',$name)));
+            if (in_array($name,$excluded,true)) return true;
+        }
+        return false;
+    }
+
     public function simrsCreated($flag): bool
     {
         return in_array($flag, [true, 1, '1', 'true'], true);
     }
 
-    public function simrsCreatedWithoutBpjs($flag, bool $valid, string $card, ?string $date, $bpjsNumber): bool
+    // Jhon | 2026-11-30 13:40 WITA | UBAH: cleanNoKartu mengembalikan null saat kosong; kartu kosong bukan bukti surat BPJS tidak ada.
+    public function simrsCreatedWithoutBpjs($flag, bool $valid, ?string $card, ?string $date, $bpjsNumber): bool
     {
-        return $this->simrsCreated($flag) && $valid && $card !== '' && !empty($date) && empty($bpjsNumber);
+        return $this->simrsCreated($flag) && $valid && $card !== null && trim($card) !== '' && !empty($date) && empty($bpjsNumber);
     }
 
     private function value($row, array $keys): string

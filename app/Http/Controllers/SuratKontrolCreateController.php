@@ -8,7 +8,8 @@ use App\Services\BpjsVclaimService;
 class SuratKontrolCreateController extends Controller
 {
     // Jhon | 2026-11-28 16:44 WITA | TAMBAH: opsi terikat pasien dan sesi; dokter diturunkan dari jadwal poli, bukan semua dokter.
-    public function options(Request $request, BpjsVclaimService $bpjs, \App\Services\SimrsApiService $simrs, \App\Services\SimrsJadwalDokterService $jadwal)
+    // Jhon | 2026-11-30 11:39 WITA | UBAH: poli/dokter/jadwal surat kontrol dibaca dari API-SIMRS, transaksi BPJS tetap.
+    public function options(Request $request, BpjsVclaimService $bpjs, \App\Services\SuratKontrolSimrsClient $simrs)
     {
         $input=$request->validate(['token'=>'required|string|max:4096','poli'=>'nullable|integer|min:1']);
         try { $grant=json_decode(Crypt::decryptString($input['token']),true); } catch (\Throwable $e) { $grant=null; }
@@ -33,7 +34,7 @@ class SuratKontrolCreateController extends Controller
             }
             $state=$request->session()->get($key,[]);
             if (!collect($state['polis'] ?? [])->contains(function($p) use($input){return (int)$p['id']===(int)$input['poli'];})) return response()->json(['message'=>'Pilih poli dari daftar SIMRS.'],422);
-            $raw=$jadwal->kontrolSchedules((int)$input['poli'], $grant['reservationDate']);
+            $raw=$simrs->kontrolSchedules((int)$input['poli'], $grant['reservationDate']);
             $rows=data_get($raw,'response.data',data_get($raw,'data',[]));
             if (!is_array($rows)) throw new \RuntimeException();
             $doctors=$simrs->listDokterPaging('',1000);

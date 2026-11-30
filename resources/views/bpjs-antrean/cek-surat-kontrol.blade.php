@@ -723,6 +723,19 @@
     #kontrol-rows .surat-sep-check:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
     #kontrol-rows .surat-sep-check:disabled{opacity:.6;cursor:wait;box-shadow:none}
     @media(prefers-reduced-motion:reduce){#kontrol-rows .surat-sep-check{transition:none}}
+
+    /* Jhon | 2026-11-30 13:54 WITA | TAMBAH: panel cakupan penuh dan footer filter responsif; gaya dibatasi halaman surkon. */
+    .page .surkon-scope {grid-column:1 / -1;display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2fr);gap:20px;padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;align-items:start;}
+    .page .surkon-scope-choice label {display:flex;align-items:center;gap:9px;margin:0 0 6px;font-size:13px;font-weight:700;color:#0f172a;cursor:pointer;}
+    .page .surkon-scope-choice input {width:17px;height:17px;margin:0;padding:0;flex:none;accent-color:#0284c7;}
+    .page .surkon-scope-choice>span {display:block;font-size:12px;line-height:1.6;color:#64748b;}
+    .page .surkon-scope-exclusions {min-width:0;}
+    .page .surkon-scope-exclusions>strong {display:block;font-size:12px;color:#475569;margin-bottom:8px;}
+    .page .surkon-scope-tags {display:flex;flex-wrap:wrap;gap:6px;}
+    .page .surkon-scope-tags span {padding:4px 9px;border:1px solid #cbd5e1;background:#fff;border-radius:7px;color:#475569;font-size:11px;line-height:1.5;max-width:100%;overflow-wrap:anywhere;}
+    .page .surkon-filter-footer {display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid #e2e8f0;}
+    .page .surkon-filter-footer .filter-actions {margin:0;padding:0;border:0;}
+    @media(max-width:640px){.page .surkon-scope{grid-template-columns:1fr;gap:14px;padding:13px;}.page .surkon-filter-footer{display:grid;grid-template-columns:1fr;}.page .surkon-filter-footer .filter-actions{display:flex;flex-wrap:wrap;justify-content:stretch;}.page .surkon-filter-footer .filter-actions>*{flex:1;}}
 </style>
 
 @php
@@ -782,7 +795,7 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
             {{-- Jhon | 2026-11-23 20:33 WITA | UBAH: filter tanggal BPJS otomatis mengikuti kategori SIMRS. --}}
 
             <div class="filter-field">
-                <label>Status</label>
+                <label>Status Surat Kontrol</label>
                 <select name="status">
                     {{-- Jhon | 2026-11-30 09:09 WITA | TAMBAH: filter penanda SIMRS dan hasil pencarian BPJS valid. --}}
                     <option value="SURKON_SIMRS_TIDAK_BPJS" {{ $filters['status'] === 'SURKON_SIMRS_TIDAK_BPJS' ? 'selected' : '' }}>Dibuatkan surkon di SIMRS, tidak ditemukan di BPJS</option>
@@ -809,8 +822,19 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
                 </select>
             </div>
 
-            <div class="filter-field filter-field-wide">
-                <label>Keyword</label>
+            {{-- Jhon | 2026-11-30 14:10 WITA | TAMBAH: status pelayanan dari registrasi, terpisah dari rekonsiliasi surat. --}}
+            <div class="filter-field">
+                <label for="status-registrasi">Status Registrasi Pasien</label>
+                <select id="status-registrasi" name="status_registrasi">
+                    @foreach(['ALL'=>'Semua Status Registrasi','BELUM_REGISTRASI'=>'Belum teregistrasi','BELUM_DIPERIKSA'=>'Belum tercatat diperiksa','SEDANG_DIPERIKSA'=>'Sedang diperiksa','SELESAI'=>'Selesai diperiksa','CLOSING'=>'Sudah closing','AMBIGU'=>'Registrasi ambigu','DATA_PENCOCOKAN_KOSONG'=>'Data pencocokan belum lengkap','TIDAK_TERSEDIA'=>'Status registrasi belum tersedia'] as $code => $label)
+                        <option value="{{ $code }}" {{ ($filters['status_registrasi'] ?? 'CLOSING') === $code ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            {{-- Jhon | 2026-11-30 14:15 WITA | UBAH: delapan filter seimbang dalam dua baris desktop, keyword satu kolom agar dokter tidak turun sendiri. --}}
+            <div class="filter-field">
+                <label>Pencarian</label>
                 <input type="text" name="keyword" value="{{ $filters['keyword'] }}" placeholder="Nama / RM / BPJS / reservasi / surat">
             </div>
 
@@ -824,6 +848,18 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
                 <input type="text" name="dokter" value="{{ $filters['dokter'] }}" placeholder="Nama dokter">
             </div>
 
+            {{-- Jhon | 2026-11-30 13:54 WITA | PINDAH: cakupan data sesudah seluruh input; checkbox berukuran alami, daftar pengecualian dalam panel terpisah. --}}
+            <section class="surkon-scope" aria-label="Cakupan data">
+                <div class="surkon-scope-choice">
+                    <label for="surkon-semua-data"><input id="surkon-semua-data" type="checkbox" name="semua_data" value="1" @if(!empty($filters['semua_data'])) checked @endif> Semua data</label>
+                    <span>Centang untuk menyertakan poli di samping. Klik Terapkan Filter.</span>
+                </div>
+                <div class="surkon-scope-exclusions">
+                    <strong>Poli yang dikecualikan jika tidak dicentang</strong>
+                    <div class="surkon-scope-tags"><span>Poli Onkologi Radiasi</span><span>Pelayanan Onkologi Radiasi</span><span>Unit Radioterapi</span><span>Kemoterapi</span><span>Poli Fisioterapi</span></div>
+                </div>
+            </section>
+
             {{-- Jhon | 2026-11-23 20:34 WITA | UBAH: hapus filter Jenis / Tipe Pasien. --}}
             {{-- Jhon | 2026-11-23 18:17 WITA | UBAH: kelompok pasien dikunci BPJS di backend. --}}
             {{-- Jhon | 2026-11-23 20:34 WITA | UBAH: hapus filter Mobile JKN. --}}
@@ -831,6 +867,8 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
         </div>
 
         {{-- Jhon | 2026-11-27 16:07 WITA | TAMBAH: tautan memakai filter yang sudah diterapkan, buang page/export lama; PDF lewat dialog cetak. --}}
+        {{-- Jhon | 2026-11-30 13:54 WITA | UBAH: satukan ekspor dan aksi filter dalam satu footer. --}}
+        <div class="surkon-filter-footer">
         <div class="filter-actions" aria-label="Ekspor laporan">
             <a class="btn-filter-secondary" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page','export']), ['export'=>'excel'])) }}">Unduh Excel (.xml)</a>
             <a class="btn-filter-secondary" target="_blank" rel="noopener" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page','export']), ['export'=>'print'])) }}">Cetak / PDF</a>
@@ -844,9 +882,12 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
                 Bersihkan Filter
             </a>
         </div>
+        </div>
     </form>
 
     {{-- Jhon | 2026-11-23 18:17 WITA | UBAH: judul ringkasan menjelaskan jumlah reservasi dan status surat kontrol. --}}
+    {{-- Jhon | 2026-11-30 13:50 WITA | TAMBAH: catatan lingkup data yang dikecualikan dari daftar, ringkasan dan ekspor. --}}
+    <p class="surkon-exclusion-note" role="note" style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px;margin:12px 0;color:#78350f"><strong>Catatan:</strong> @if(!empty($filters['semua_data'])) Mode Semua data: kelima poli pengecualian ikut ditampilkan dan dihitung sesuai filter aktif. @else Poli Onkologi Radiasi, Pelayanan Onkologi Radiasi, Unit Radioterapi, Kemoterapi, dan Poli Fisioterapi dikecualikan dari daftar surat kontrol, jumlah ringkasan, serta hasil ekspor. @endif Data sumber tidak dihapus.</p>
     <div class="stats">
         {{-- Jhon | 2026-11-28 14:50 WITA | TAMBAH: dashboard selisih merah; gagal terpisah dari tidak ditemukan. --}}
         <div class="stat-card" style="border:1px solid #fca5a5;background:#fef2f2;color:#991b1b">
@@ -879,15 +920,21 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
             <div class="stat-value">{{ $summary['ada_di_bpjs_belum_simrs'] }}</div>
         </div>
 
-        <div class="stat-card">
-            <div class="stat-label">Belum Ada Surat Kontrol</div>
-            <div class="stat-value">{{ $summary['belum_ada_surat_kontrol'] }}</div>
-        </div>
-
+        {{-- Jhon | 2026-11-30 13:48 WITA | PINDAH: Data Tidak Lengkap sesudah BPJS belum SIMRS; rincian verifikasi sesudah total belum ada. --}}
         <div class="stat-card">
             <div class="stat-label">Data Tidak Lengkap</div>
             <div class="stat-value">{{ $summary['data_tidak_lengkap'] }}</div>
         </div>
+        <div class="stat-card">
+            <div class="stat-label">Belum Ada Surat Kontrol</div>
+            <div class="stat-value">{{ $summary['belum_ada_surat_kontrol'] }}</div>
+        </div>
+        {{-- Jhon | 2026-11-30 13:48 WITA | TAMBAH: jumlah seluruh hasil filter sebelum pagination, status catatan tersimpan. --}}
+        <div class="stat-card">
+            <div class="stat-label">Belum Ada Surat Kontrol — Belum Verifikasi</div>
+            <div class="stat-value">{{ $summary['belum_surat_belum_verifikasi'] ?? 0 }}</div>
+        </div>
+        {{-- Jhon | 2026-11-30 14:21 WITA | UBAH: hapus kartu sudah verifikasi sesuai permintaan; data dan filter tetap. --}}
     </div>
 
     {{-- Jhon | 2026-11-23 18:31 WITA | UBAH: status pembandingan nomor surat, poli, dokter. --}}
@@ -992,6 +1039,8 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
                             @if(false && !empty($row['creation_token']))
                             <button type="button" class="btn-mini surat-create" data-poli-id="{{ $row['poli_simrs_id'] ?? '' }}" data-doctor-id="{{ $row['dokter_simrs_id'] ?? '' }}" data-poli-name="{{ $row['poli'] ?? '' }}" data-doctor-name="{{ $row['dokter'] ?? '' }}" data-token="{{ $row['creation_token'] }}" data-sep="{{ $row['sep_simrs'] }}" data-poli="{{ $row['kodepoli_simrs'] ?? '' }}" data-date="{{ $row['tanggalreservasi_tampilan'] ?? '' }}">Buat Surat Kontrol</button>
                             @endif
+                            {{-- Jhon | 2026-11-30 13:59 WITA | TAMBAH: status pelayanan terkini terpisah dari keberadaan surat kontrol. --}}
+                            <p class="surkon-registration-status" style="margin:6px 0;color:#475569"><strong>Pelayanan:</strong> {{ $row['registrasi_status']['label'] ?? 'Status registrasi belum tersedia' }} @if(!empty($row['noregistrasi']))<small>({{ $row['noregistrasi'] }})</small>@endif</p>
                             <details class="kontrol-detail">
                                 <summary class="badge kontrol-status-{{ strtolower($row['status']) }}" title="{{ $row['status_label'] }} — Klik untuk melihat rincian"><span class="kontrol-status-text">{{ $row['status_label'] }} ⓘ</span></summary>
                                 <div class="kontrol-explanation">
