@@ -676,10 +676,21 @@ class BpjsAntreanMonitorController extends Controller
         // Jhon | 2026-11-30 14:17 WITA | UBAH: default registrasi sudah closing; ALL eksplisit tetap menampilkan semua.
         $statusRegistrasi = $request->query('status_registrasi') ?: 'CLOSING';
         $keyword = trim((string) $request->get('keyword', ''));
-        $poliFilter = trim((string) $request->get('poli', ''));
+        // Jhon | 2026-11-30 20:29 WITA | UBAH: multi-poli OR; URL lama satu string tetap diterima.
+        $poliInput=$request->query('poli',[]);
+        if(is_string($poliInput))$poliInput=[$poliInput];
+        $request->merge(['poli'=>$poliInput]);
+        $request->validate(['poli'=>'nullable|array|max:100','poli.*'=>'nullable|string|max:150']);
+        $poliFilter=array_values(array_unique(array_filter(array_map('trim',$poliInput ?? []))));
         $dokterFilter = trim((string) $request->get('dokter', ''));
-        // Jhon | 2026-11-30 13:52 WITA | TAMBAH: Semua data hanya menonaktifkan pengecualian poli, filter lain tetap.
-        $semuaData = $request->query('semua_data') === '1';
+        // Jhon | 2026-11-30 20:26 WITA | UBAH: tanpa default pengecualian dan tanpa toggle Semua data; hanya pilihan Select2 yang diterapkan.
+        $semuaData = false;
+        $defaultExcludedPoli=[];
+        $request->validate(['exclude_poli'=>'nullable|array|max:100','exclude_poli.*'=>'required|string|max:150']);
+        $extraExcludedPoli='';
+        $selectedExcludedPoli=$request->query('exclude_poli',[]);
+        $excludedPoli=array_values(array_unique(array_filter(array_map('trim',$selectedExcludedPoli))));
+
         // Jhon | 2026-11-23 20:34 WITA | UBAH: filter jenis dan Mobile JKN dihapus; parameter lama tidak diterapkan.
         // Jhon | 2026-11-23 18:17 WITA | UBAH: halaman ini khusus reservasi BPJS Kesehatan.
         $kelompokPasienFilter = 'BPJS';
@@ -913,7 +924,7 @@ class BpjsAntreanMonitorController extends Controller
             $hasil[] = [
                 // Jhon | 2026-11-30 09:09 WITA | TAMBAH: satu predikat dipakai label, filter, dan hitungan sebelum pagination.
                 // Jhon | 2026-11-30 12:29 WITA | TAMBAH: pengecualian berdasar poli reservasi SIMRS, bukan poli hasil pencocokan BPJS.
-                'surkon_excluded_poli' => $matcher->excludedReservationPoli(data_get($row, 'namaruangan'), data_get($row, 'poli')),
+                'surkon_excluded_poli' => $matcher->excludedReservationPoli(data_get($row, 'namaruangan'), data_get($row, 'poli'), $excludedPoli),
                 // Jhon | 2026-11-30 13:59 WITA | TAMBAH: teruskan status registrasi sumber tanpa mengubah status pencocokan surat BPJS.
                 'registrasi_status' => data_get($row, 'registrasi_status'),
                 'noregistrasi' => data_get($row, 'noregistrasi'),
@@ -1043,12 +1054,12 @@ class BpjsAntreanMonitorController extends Controller
                         || str_contains(strtolower((string) ($item['nosurat_bpjs'] ?? '')), $keywordLower);
                 });
             })
-            ->when($poliFilter !== '', function ($items) use ($poliFilter) {
+            ->when(!empty($poliFilter), function ($items) use ($poliFilter) {
                 return $items->filter(function ($item) use ($poliFilter) {
-                    return str_contains(
-                        strtolower((string) ($item['poli'] ?? '')),
-                        strtolower($poliFilter)
-                    );
+                    foreach($poliFilter as $poli){
+                        if(str_contains(strtolower((string)($item['poli'] ?? '')),strtolower($poli)))return true;
+                    }
+                    return false;
                 });
             })
             ->when($dokterFilter !== '', function ($items) use ($dokterFilter) {
@@ -1109,6 +1120,10 @@ class BpjsAntreanMonitorController extends Controller
             'kategori' => $kategori,
             // Jhon | 2026-11-30 13:52 WITA | TAMBAH: pertahankan pilihan lingkup pada form dan ekspor.
             'semua_data' => $semuaData,
+            'exclude_poli' => $selectedExcludedPoli,
+            'exclude_poli_defaults' => $defaultExcludedPoli,
+            'exclude_poli_tambahan' => $extraExcludedPoli,
+            'exclude_poli_aktif' => $excludedPoli,
             'filter_bpjs' => $filterBpjs,
             'status' => $statusFilter,
             'status_registrasi' => $statusRegistrasi,
@@ -1129,6 +1144,21 @@ class BpjsAntreanMonitorController extends Controller
             }
             return app(\App\Services\SuratKontrolExportService::class)->export($hasilCollection, $filters, $request->query('export'));
         }
+
+        // Jhon | 2026-11-30 15:35 WITA | TAMBAH: master poli SIMRS untuk multi-select; pilihan lama tidak hilang bila master gagal/berubah.
+        $excludedPoliOptions=[];$excludedPoliError=null;
+        try {
+            $masterPoli=$simrs->listRuanganRawatJalan('',true);
+            foreach(data_get($masterPoli,'response.ruangan_RJ',[]) as $room){
+                $name=trim((string)data_get($room,'namaruangan',data_get($room,'nama','')));
+                if($name!=='')$excludedPoliOptions[mb_strtoupper($name)]=$name;
+            }
+        } catch (\Throwable $e) {$excludedPoliError='Daftar poli SIMRS belum dapat dimuat. Pilihan sebelumnya tetap dipertahankan; muat ulang untuk mencoba lagi.';}
+        foreach($excludedPoli as $name)if(!isset($excludedPoliOptions[mb_strtoupper($name)]))$excludedPoliOptions[mb_strtoupper($name)]=$name;
+        natcasesort($excludedPoliOptions);
+        $filters['exclude_poli_options']=array_values($excludedPoliOptions);
+        $filters['exclude_poli_error']=$excludedPoliError;
+        $filters['exclude_poli']=$excludedPoli;
 
         return view('bpjs-antrean.cek-surat-kontrol', compact(
             'dataSimrs',

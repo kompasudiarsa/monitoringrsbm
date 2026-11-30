@@ -8,10 +8,12 @@ class SuratKontrolMatcher
 {
     // Jhon | 2026-11-30 09:09 WITA | TAMBAH: penanda eksplisit SIMRS dan ketiadaan BPJS hanya setelah pemeriksaan valid.
     // Jhon | 2026-11-30 12:29 WITA | TAMBAH: pengecualian empat nama poli reservasi yang disetujui, cocok utuh setelah normalisasi huruf/spasi.
-    public function excludedReservationPoli($room, $display = null): bool
+    public function excludedReservationPoli($room, $display = null, ?array $selected = null): bool
     {
         // Jhon | 2026-11-30 13:43 WITA | UBAH: tambahkan Poli Fisioterapi ke pengecualian surkon sesuai permintaan Pasek.
         $excluded=['POLI ONKOLOGI RADIASI','PELAYANAN ONKOLOGI RADIASI','UNIT RADIOTERAPI','KEMOTERAPI','POLI FISIOTERAPI'];
+        // Jhon | 2026-11-30 15:31 WITA | UBAH: daftar pilihan kosong berarti tanpa pengecualian, null memakai default.
+        $excluded=array_map(function($v){return mb_strtoupper(trim(preg_replace('/\s+/u',' ',$v)));},$selected ?? $excluded);
         foreach ([$room, $display] as $name) {
             if (!is_string($name)) continue;
             $name=mb_strtoupper(trim(preg_replace('/\s+/u',' ',$name)));

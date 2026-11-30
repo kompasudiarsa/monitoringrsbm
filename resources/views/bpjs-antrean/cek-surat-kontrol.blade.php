@@ -839,8 +839,13 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
             </div>
 
             <div class="filter-field">
-                <label>Poli</label>
-                <input type="text" name="poli" value="{{ $filters['poli'] }}" placeholder="Contoh: PARU">
+                {{-- Jhon | 2026-11-30 15:38 WITA | UBAH: filter poli master SIMRS dengan Select2 tunggal, pilihan kosong semua poli. --}}
+                <label for="filter-poli-select">Poli</label>
+                <select id="filter-poli-select" name="poli[]" multiple style="width:100%">
+                    @foreach(array_unique(array_merge($filters['exclude_poli_options'] ?? [], (array)($filters['poli'] ?? []))) as $poliName)
+                        <option value="{{ $poliName }}" {{ in_array($poliName,(array)($filters['poli'] ?? []),true) ? 'selected' : '' }}>{{ $poliName }}</option>
+                    @endforeach
+                </select>
             </div>
 
             <div class="filter-field">
@@ -850,13 +855,19 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
 
             {{-- Jhon | 2026-11-30 13:54 WITA | PINDAH: cakupan data sesudah seluruh input; checkbox berukuran alami, daftar pengecualian dalam panel terpisah. --}}
             <section class="surkon-scope" aria-label="Cakupan data">
-                <div class="surkon-scope-choice">
-                    <label for="surkon-semua-data"><input id="surkon-semua-data" type="checkbox" name="semua_data" value="1" @if(!empty($filters['semua_data'])) checked @endif> Semua data</label>
-                    <span>Centang untuk menyertakan poli di samping. Klik Terapkan Filter.</span>
-                </div>
+                {{-- Jhon | 2026-11-30 20:26 WITA | UBAH: hapus toggle Semua data, sisakan pilihan pengecualian tanpa default. --}}
                 <div class="surkon-scope-exclusions">
-                    <strong>Poli yang dikecualikan jika tidak dicentang</strong>
-                    <div class="surkon-scope-tags"><span>Poli Onkologi Radiasi</span><span>Pelayanan Onkologi Radiasi</span><span>Unit Radioterapi</span><span>Kemoterapi</span><span>Poli Fisioterapi</span></div>
+                    {{-- Jhon | 2026-11-30 15:31 WITA | UBAH: pengecualian dapat dipilih dan ditambah tanpa mengubah master. --}}
+                    <strong>Poli reservasi yang dikecualikan</strong>
+                    <label for="exclude-poli-select" style="display:block;font-size:12px;margin-bottom:6px">Pilih poli dari master SIMRS (bisa lebih dari satu)</label>
+                    <select id="exclude-poli-select" name="exclude_poli[]" multiple style="width:100%" aria-describedby="exclude-poli-help">
+                    @foreach(($filters['exclude_poli_options'] ?? $filters['exclude_poli_defaults'] ?? []) as $excludedName)
+                        <option value="{{ $excludedName }}" @if(in_array(mb_strtoupper($excludedName),array_map('mb_strtoupper',$filters['exclude_poli'] ?? []),true)) selected @endif>{{ $excludedName }}</option>
+                    @endforeach
+                    </select>
+                    <small id="exclude-poli-help">Cari nama poli untuk menambah; klik × untuk menghapus. Klik Terapkan Filter.</small>
+                    @if(!empty($filters['exclude_poli_error']))<p role="alert" style="color:#b45309">{{ $filters['exclude_poli_error'] }}</p>@endif
+
                 </div>
             </section>
 
@@ -887,7 +898,7 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
 
     {{-- Jhon | 2026-11-23 18:17 WITA | UBAH: judul ringkasan menjelaskan jumlah reservasi dan status surat kontrol. --}}
     {{-- Jhon | 2026-11-30 13:50 WITA | TAMBAH: catatan lingkup data yang dikecualikan dari daftar, ringkasan dan ekspor. --}}
-    <p class="surkon-exclusion-note" role="note" style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px;margin:12px 0;color:#78350f"><strong>Catatan:</strong> @if(!empty($filters['semua_data'])) Mode Semua data: kelima poli pengecualian ikut ditampilkan dan dihitung sesuai filter aktif. @else Poli Onkologi Radiasi, Pelayanan Onkologi Radiasi, Unit Radioterapi, Kemoterapi, dan Poli Fisioterapi dikecualikan dari daftar surat kontrol, jumlah ringkasan, serta hasil ekspor. @endif Data sumber tidak dihapus.</p>
+    <p class="surkon-exclusion-note" role="note" style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px;margin:12px 0;color:#78350f"><strong>Catatan:</strong> @if(!empty($filters['semua_data'])) Semua data: pengecualian poli tidak diterapkan. @elseif(!empty($filters['exclude_poli_aktif'])) Poli yang dikecualikan: {{ implode(', ', $filters['exclude_poli_aktif']) }}. @else Tidak ada poli yang dikecualikan. @endif Berlaku untuk daftar, hitungan, dan ekspor. Data sumber tidak dihapus.</p>
     <div class="stats">
         {{-- Jhon | 2026-11-28 14:50 WITA | TAMBAH: dashboard selisih merah; gagal terpisah dari tidak ditemukan. --}}
         <div class="stat-card" style="border:1px solid #fca5a5;background:#fef2f2;color:#991b1b">
@@ -1492,6 +1503,38 @@ document.getElementById('surat-create-form').addEventListener('submit', async fu
 });
 </script>
 
+{{-- Jhon | 2026-11-30 15:35 WITA | TAMBAH: aset Select2 lokal; native multiselect tetap tersedia bila JavaScript gagal. --}}
+<link rel="stylesheet" href="{{ asset('vendor/select2/select2.min.css') }}">
+<style>
+/* Jhon | 2026-11-30 15:38 WITA | UBAH: panel cakupan dan chip Select2 lebih lega, responsif dan fokus aksesibel. */
+.page .surkon-scope{background:linear-gradient(120deg,#f0f9ff,#f8fafc);border-color:#d5e8f4;grid-template-columns:minmax(0,1fr);gap:24px;padding:20px;align-items:center}
+.page .surkon-scope-choice{padding:12px;background:#fff;border:1px solid #dbeafe;border-radius:12px}
+.page .surkon-scope-exclusions>strong{font-size:13px;color:#0f172a;margin-bottom:8px}
+.page .select2-container{width:100%!important;font-size:13px}
+.page .select2-container--default .select2-selection--single{height:46px;border:1px solid #cbd5e1;border-radius:15px;background:#fff}
+.page .select2-container--default .select2-selection--single .select2-selection__rendered{line-height:44px;padding-left:13px;padding-right:35px;color:#0f172a;font-weight:700}
+.page .select2-container--default .select2-selection--single .select2-selection__arrow{height:44px;right:8px}
+.page .filter-field .select2-selection--multiple{min-height:46px;border:1px solid #cbd5e1;border-radius:15px;padding:5px}.page .filter-field .select2-selection__choice{background:#e0f2fe;border:1px solid #bae6fd;border-radius:7px;color:#075985;white-space:normal}.page .surkon-scope .select2-selection--multiple{min-height:54px;border:1px solid #bcd5e5;border-radius:12px;padding:6px;background:#fff}
+.page .surkon-scope .select2-selection--multiple .select2-selection__rendered{display:flex;flex-wrap:wrap;gap:7px;padding:0;margin:0}
+.page .surkon-scope .select2-selection__choice{display:flex;align-items:center;white-space:normal;overflow-wrap:anywhere;background:#e0f2fe;border:1px solid #bae6fd;color:#075985;border-radius:8px;padding:6px 10px;margin:0;font-size:12px;font-weight:600;max-width:100%}
+.page .surkon-scope .select2-selection__choice__remove{color:#0369a1;margin-right:7px;font-size:17px;line-height:1}
+.page .surkon-scope .select2-search--inline{margin:0;min-width:120px}
+.page .surkon-scope .select2-search__field{margin-top:4px;font-family:inherit;max-width:100%}
+.page .select2-container--focus .select2-selection,.page .select2-container--open .select2-selection{border-color:#0284c7;box-shadow:0 0 0 3px #e0f2fe}
+.page .surkon-scope small{display:block;margin-top:9px;color:#64748b;font-size:12px;line-height:1.5}
+@media(max-width:640px){.page .surkon-scope{grid-template-columns:1fr;padding:14px;gap:16px}.page .surkon-scope .select2-selection__choice{font-size:11px;padding:5px 8px}}
+</style>
+<script src="{{ asset('vendor/select2/jquery.min.js') }}"></script>
+<script src="{{ asset('vendor/select2/select2.min.js') }}"></script>
+<script>
+(function(){
+    const surkonJQuery=window.jQuery.noConflict(true);
+    surkonJQuery(function(){
+        surkonJQuery('#filter-poli-select').select2({width:'100%',placeholder:'Semua poli',allowClear:true,closeOnSelect:false,tags:false});
+        surkonJQuery('#exclude-poli-select').select2({width:'100%',placeholder:'Pilih poli yang dikecualikan',closeOnSelect:false,tags:false});
+    });
+})();
+</script>
 @endsection
 <script>
     document.addEventListener('DOMContentLoaded', function() {
