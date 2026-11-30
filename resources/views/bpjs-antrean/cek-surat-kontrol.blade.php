@@ -758,10 +758,11 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
         {{-- Jhon | 2026-11-24 11:48 WITA | UBAH: hapus judul filter berulang; Reset dipindahkan ke aksi header. --}}
         <div class="filter-grid">
              <div class="filter-field">
+                {{-- Jhon | 2026-11-30 10:55 WITA | UBAH: label kategori tanggal atas permintaan Pasek; nilai parameter dan sumber filter tidak diubah. --}}
                 <label>Kategori Tanggal SIMRS</label>
                 <select name="kategori">
-                    <option value="tglreservasi" {{ $filters['kategori'] === 'tglreservasi' ? 'selected' : '' }}>Tanggal Reservasi/ Kontrol</option>
-                    <option value="tglentri" {{ $filters['kategori'] === 'tglentri' ? 'selected' : '' }}>Tanggal Input</option>
+                    <option value="tglreservasi" {{ $filters['kategori'] === 'tglreservasi' ? 'selected' : '' }}>Tanggal Kontrol</option>
+                    <option value="tglentri" {{ $filters['kategori'] === 'tglentri' ? 'selected' : '' }}>Tanggal Input Surat Kontrol</option>
                 
                 </select>
             </div>

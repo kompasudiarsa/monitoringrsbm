@@ -1,4 +1,5 @@
 <?php
+// Jhon | 2026-11-30 10:54 WITA | UBAH: batalkan pengecualian buatsurkon false dari jumlah/filter Belum Ada Surat Kontrol atas permintaan Pasek; perubahan lainnya dipertahankan.
 
 namespace App\Services;
 
