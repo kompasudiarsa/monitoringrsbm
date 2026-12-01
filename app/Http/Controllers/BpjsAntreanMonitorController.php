@@ -1100,6 +1100,8 @@ class BpjsAntreanMonitorController extends Controller
             'belum_ada_surat_kontrol' => $hasilCollection->where('status', 'BELUM_ADA_SURAT_KONTROL')->count(),
             'data_tidak_lengkap' => $hasilCollection->where('status', 'DATA_TIDAK_LENGKAP')->count(),
         ];
+        // Jhon | 2026-12-01 11:59 WITA | UBAH: definisi total BPJS sesuai pengguna = dua kategori rekonsiliasi terfilter, satuan reservasi.
+        $summary['jumlah_surat_bpjs'] = $summary['ada_di_simrs'] + $summary['ada_di_bpjs_belum_simrs'];
         $page = LengthAwarePaginator::resolveCurrentPage();
 
         $hasil = new LengthAwarePaginator(
@@ -1167,6 +1169,17 @@ class BpjsAntreanMonitorController extends Controller
             'summary',
             'filters'
         ));
+    }
+
+    // Jhon | 2026-11-30 23:30 WITA | TAMBAH: layar khusus gap registrasi, periode berdasarkan tanggal registrasi; tanpa status BPJS rekaan.
+    public function registrasiTanpaDokumen(Request $request,\App\Services\SuratKontrolSimrsClient $simrs)
+    {
+        $filters=['dari'=>$request->query('dari',now()->format('Y-m-d')),'sampai'=>$request->query('sampai',now()->format('Y-m-d')),'mode'=>$request->query('mode_registrasi','TANPA_RESERVASI'),'page'=>$request->query('page',1)];
+        $validator=\Illuminate\Support\Facades\Validator::make($filters,['dari'=>'required|date_format:Y-m-d','sampai'=>'required|date_format:Y-m-d|after_or_equal:dari|before_or_equal:'.date('Y-m-d',strtotime((string)$filters['dari'].' +30 days')),'mode'=>'required|in:TANPA_RESERVASI,TANPA_SURAT','page'=>'required|integer|min:1|max:100000']);
+        $rows=[];$total=0;$perPage=50;$error=null;
+        if($validator->fails())$error='Periode registrasi tidak valid; gunakan rentang maksimal 31 hari dan nomor halaman yang sah.';
+        else try{$response=$simrs->registrationGaps($filters);$rows=data_get($response,'response.registrasi',[]);$total=(int)data_get($response,'response.total',0);}catch(\Throwable $e){$error='Data registrasi SIMRS belum dapat dibaca. Muat ulang atau periksa layanan API-SIMRS.';}
+        return view('bpjs-antrean.registrasi-tanpa-dokumen',compact('filters','rows','total','perPage','error'));
     }
 
     private function mergeAntreanBpjsDenganSimrs(array $itemsBpjs, array $itemsSimrs, string $tanggal): array

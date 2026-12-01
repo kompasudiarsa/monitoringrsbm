@@ -32,7 +32,7 @@ class SuratKontrolSimrsClient extends SimrsApiService
         $json=$response->json();
         if (!$response->successful() || !is_array($json) || (string)data_get($json,'metaData.code')!=='200' || !is_array($json['response'] ?? null)) throw new \RuntimeException('API-SIMRS surat kontrol belum dapat dibaca (HTTP '.$response->status().'). Tujuan: '.strtok($url,'?').'.');
         // Jhon | 2026-11-30 11:47 WITA | TAMBAH: kontrak list wajib ada; respons 200 cacat bukan daftar kosong yang sah.
-        $keys=['riwayat'=>'riwayat','poli'=>'ruangan_RJ','dokter'=>'dokter','jadwal'=>'data'];
+        $keys=['registrasi-gap'=>'registrasi','riwayat'=>'riwayat','poli'=>'ruangan_RJ','dokter'=>'dokter','jadwal'=>'data'];
         if (!isset($keys[$resource]) || !is_array($json['response'][$keys[$resource]] ?? null)) throw new \RuntimeException('Struktur respons API-SIMRS surat kontrol tidak sesuai.');
         return $json;
     }
@@ -41,6 +41,8 @@ class SuratKontrolSimrsClient extends SimrsApiService
         try {return $this->read('riwayat',compact('dari','sampai','kategori','isAllPeriode'));}
         catch (\Throwable $e) {return ['metaData'=>['code'=>503,'message'=>$e->getMessage()],'response'=>['riwayat'=>[]]];}
     }
+    // Jhon | 2026-11-30 23:30 WITA | TAMBAH: request mode registrasi terpisah, tidak dipanggil oleh mode surat lama.
+    public function registrationGaps(array $query): array {return $this->read('registrasi-gap',$query);}
     public function listRuanganRawatJalan(string $query='',bool $semua=false): array {return $this->read('poli',['query'=>$query,'semua'=>$semua?1:0]);}
     public function listDokterPaging(string $name='',int $limit=1000): array {return $this->read('dokter',['name'=>$name,'limit'=>$limit]);}
     public function kontrolSchedules(int $poli,?string $tanggal=null): array

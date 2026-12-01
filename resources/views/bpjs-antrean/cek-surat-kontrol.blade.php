@@ -899,53 +899,61 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
     {{-- Jhon | 2026-11-23 18:17 WITA | UBAH: judul ringkasan menjelaskan jumlah reservasi dan status surat kontrol. --}}
     {{-- Jhon | 2026-11-30 13:50 WITA | TAMBAH: catatan lingkup data yang dikecualikan dari daftar, ringkasan dan ekspor. --}}
     <p class="surkon-exclusion-note" role="note" style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px;margin:12px 0;color:#78350f"><strong>Catatan:</strong> @if(!empty($filters['semua_data'])) Semua data: pengecualian poli tidak diterapkan. @elseif(!empty($filters['exclude_poli_aktif'])) Poli yang dikecualikan: {{ implode(', ', $filters['exclude_poli_aktif']) }}. @else Tidak ada poli yang dikecualikan. @endif Berlaku untuk daftar, hitungan, dan ekspor. Data sumber tidak dihapus.</p>
+    {{-- Jhon | 2026-12-01 12:14 WITA | TAMBAH: pembagi total BPJS=reservasi; rincian=total BPJS; nol/tidak tersedia ditampilkan strip. --}}
+    @php
+        $surkonPercentage = static function ($value, $total) {
+            return is_numeric($value) && is_numeric($total) && $total > 0
+                ? number_format($value * 100 / $total, 1, ',', '.') . '%' : '—';
+        };
+    @endphp
     <div class="stats">
-        {{-- Jhon | 2026-11-28 14:50 WITA | TAMBAH: dashboard selisih merah; gagal terpisah dari tidak ditemukan. --}}
+        {{-- Jhon | 2026-12-01 12:05 WITA | PINDAH: total, rincian ketersediaan, tindak lanjut dan kegagalan; semua nilai tetap. --}}
+        <div class="stat-card">
+            <div class="stat-label">Total Reservasi BPJS</div>
+            <div class="stat-value">{{ $summary['total_simrs'] }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Total Surat Kontrol BPJS</div>
+            <div class="stat-value">{{ isset($summary['jumlah_surat_bpjs']) ? number_format($summary['jumlah_surat_bpjs'], 0, ',', '.') : '—' }}</div>
+            <div style="color:#0369a1;font-weight:700;margin:6px 0">{{ $surkonPercentage($summary['jumlah_surat_bpjs'] ?? null, $summary['total_simrs'] ?? null) }} <small>dari total reservasi</small></div>
+            <small>Ada di SIMRS dan BPJS + ada di BPJS, belum di SIMRS. Sesuai filter aktif; dihitung per reservasi, bukan nomor surat unik.</small>
+        </div>
+        <div class="stat-card">
+            {{-- Jhon | 2026-11-23 18:31 WITA | UBAH: status pembandingan nomor surat, poli, dokter. --}}
+            <div class="stat-label">Surat Kontrol di SIMRS dan BPJS</div>
+            <div class="stat-value">{{ $summary['ada_di_simrs'] }}</div>
+            <div style="color:#0369a1;font-weight:700;margin-top:6px">{{ $surkonPercentage($summary['ada_di_simrs'] ?? null, $summary['jumlah_surat_bpjs'] ?? null) }} <small>dari total surat kontrol BPJS</small></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Surat Kontrol di BPJS, Belum di SIMRS</div>
+            <div class="stat-value">{{ $summary['ada_di_bpjs_belum_simrs'] }}</div>
+            <div style="color:#0369a1;font-weight:700;margin-top:6px">{{ $surkonPercentage($summary['ada_di_bpjs_belum_simrs'] ?? null, $summary['jumlah_surat_bpjs'] ?? null) }} <small>dari total surat kontrol BPJS</small></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Belum Ada Surat Kontrol</div>
+            <div class="stat-value">{{ $summary['belum_ada_surat_kontrol'] }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Belum Ada Surat Kontrol — Belum Verifikasi</div>
+            <div class="stat-value">{{ $summary['belum_surat_belum_verifikasi'] ?? 0 }}</div>
+        </div>
         <div class="stat-card" style="border:1px solid #fca5a5;background:#fef2f2;color:#991b1b">
             <div class="stat-label">Ada di SIMRS, Tidak Ada di BPJS</div>
             <div class="stat-value">{{ $summary['ada_simrs_tidak_bpjs'] }}</div>
         </div>
-        {{-- Jhon | 2026-11-30 09:09 WITA | TAMBAH: jumlah kartu unik dan reservasi mengikuti filter aktif. --}}
         <div class="stat-card" style="border:1px solid #fca5a5;background:#fef2f2;color:#991b1b">
             <div class="stat-label">Dibuatkan Surkon di SIMRS, Tidak Ditemukan di BPJS</div>
             <div class="stat-value">{{ $summary['surkon_simrs_tidak_bpjs_pasien'] ?? 0 }} pasien</div>
             <small>{{ $summary['surkon_simrs_tidak_bpjs_reservasi'] ?? 0 }} reservasi · pasien dihitung dari kartu unik · sesuai periode/filter pencarian BPJS</small>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Pengecekan BPJS Gagal</div>
-            <div class="stat-value">{{ $summary['bpjs_gagal'] }}</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-label">Total Reservasi BPJS</div>
-            <div class="stat-value">{{ $summary['total_simrs'] }}</div>
-        </div>
-
-        <div class="stat-card">
-            {{-- Jhon | 2026-11-23 18:31 WITA | UBAH: status pembandingan nomor surat, poli, dokter. --}}
-            <div class="stat-label">Surat Kontrol di SIMRS dan BPJS</div>
-            <div class="stat-value">{{ $summary['ada_di_simrs'] }}</div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-label">Surat Kontrol di BPJS, Belum di SIMRS</div>
-            <div class="stat-value">{{ $summary['ada_di_bpjs_belum_simrs'] }}</div>
-        </div>
-
-        {{-- Jhon | 2026-11-30 13:48 WITA | PINDAH: Data Tidak Lengkap sesudah BPJS belum SIMRS; rincian verifikasi sesudah total belum ada. --}}
-        <div class="stat-card">
             <div class="stat-label">Data Tidak Lengkap</div>
             <div class="stat-value">{{ $summary['data_tidak_lengkap'] }}</div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Belum Ada Surat Kontrol</div>
-            <div class="stat-value">{{ $summary['belum_ada_surat_kontrol'] }}</div>
+            <div class="stat-label">Pengecekan BPJS Gagal</div>
+            <div class="stat-value">{{ $summary['bpjs_gagal'] }}</div>
         </div>
-        {{-- Jhon | 2026-11-30 13:48 WITA | TAMBAH: jumlah seluruh hasil filter sebelum pagination, status catatan tersimpan. --}}
-        <div class="stat-card">
-            <div class="stat-label">Belum Ada Surat Kontrol — Belum Verifikasi</div>
-            <div class="stat-value">{{ $summary['belum_surat_belum_verifikasi'] ?? 0 }}</div>
-        </div>
-        {{-- Jhon | 2026-11-30 14:21 WITA | UBAH: hapus kartu sudah verifikasi sesuai permintaan; data dan filter tetap. --}}
     </div>
 
     {{-- Jhon | 2026-11-23 18:31 WITA | UBAH: status pembandingan nomor surat, poli, dokter. --}}

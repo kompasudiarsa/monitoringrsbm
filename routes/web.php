@@ -131,6 +131,9 @@ Route::prefix('bpjs-antrean')->name('bpjs-antrean.')->group(function () {
     Route::get('/aktif', [BpjsAntreanMonitorController::class, 'aktif'])->name('aktif');
     Route::get('/surat-kontrol', [BpjsAntreanMonitorController::class, 'suratKontrol'])->name('surat-kontrol');
 
+    // Jhon | 2026-12-01 11:36 WITA | TAMBAH: halaman registrasi mandiri pada grup/middleware web yang sama.
+    Route::get('/registrasi-tanpa-dokumen', [BpjsAntreanMonitorController::class, 'registrasiTanpaDokumen'])->name('registrasi-tanpa-dokumen');
+
     Route::get('/cek-surat-kontrol', [BpjsAntreanMonitorController::class, 'cekSuratKontrol'])
         ->name('cek-surat-kontrol');
 

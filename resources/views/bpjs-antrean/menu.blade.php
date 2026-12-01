@@ -358,6 +358,13 @@
                     <i class="fas fa-arrow-right"></i>
                 </div>
             </a>
+            {{-- Jhon | 2026-12-01 11:36 WITA | TAMBAH: menu data registrasi terpisah dari rekonsiliasi surat kontrol. --}}
+            <a href="{{ route('bpjs-antrean.registrasi-tanpa-dokumen') }}" class="menu-card">
+                <div class="menu-icon"><i class="fas fa-user-check" aria-hidden="true"></i></div>
+                <div class="menu-title">Registrasi Tanpa Reservasi / Surat Kontrol</div>
+                <div class="menu-desc">Daftar registrasi rawat jalan BPJS yang belum memiliki reservasi atau surat kontrol SIMRS. Berdasarkan tanggal registrasi.</div>
+                <div class="menu-action">Lihat Registrasi <i class="fas fa-arrow-right" aria-hidden="true"></i></div>
+            </a>
             <a href="{{ route('bpjs-antrean.cek-riwayat-kontrol') }}" class="menu-card">
                 <div class="menu-icon">
                     <i class="fas fa-calendar-check"></i>
