@@ -1178,6 +1178,14 @@ class BpjsAntreanMonitorController extends Controller
         $validator=\Illuminate\Support\Facades\Validator::make($filters,['dari'=>'required|date_format:Y-m-d','sampai'=>'required|date_format:Y-m-d|after_or_equal:dari|before_or_equal:'.date('Y-m-d',strtotime((string)$filters['dari'].' +30 days')),'mode'=>'required|in:TANPA_RESERVASI,TANPA_SURAT','page'=>'required|integer|min:1|max:100000']);
         $rows=[];$total=0;$perPage=50;$error=null;
         if($validator->fails())$error='Periode registrasi tidak valid; gunakan rentang maksimal 31 hari dan nomor halaman yang sah.';
+        // Jhon | 2026-12-02 07:55 WITA | TAMBAH: ekspor seluruh halaman dari filter yang sama, tidak memakai halaman aktif.
+        elseif(in_array($request->query('export'),['excel','print'],true)){
+            try{
+                $exporter=new \App\Services\RegistrationGapExportService;
+                $all=$exporter->collectAll(function($query)use($simrs){return $simrs->registrationGaps($query);},$filters);
+                return $exporter->export($all,$filters,$request->query('export'));
+            }catch(\Throwable $e){$error='Ekspor dibatalkan: data API gagal/tidak lengkap, berubah, atau melebihi batas 2.500 registrasi. Persempit periode dan coba lagi. Tidak ada file parsial yang dibuat.';}
+        }
         else try{$response=$simrs->registrationGaps($filters);$rows=data_get($response,'response.registrasi',[]);$total=(int)data_get($response,'response.total',0);}catch(\Throwable $e){$error='Data registrasi SIMRS belum dapat dibaca. Muat ulang atau periksa layanan API-SIMRS.';}
         return view('bpjs-antrean.registrasi-tanpa-dokumen',compact('filters','rows','total','perPage','error'));
     }
