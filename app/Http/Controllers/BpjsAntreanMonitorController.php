@@ -905,7 +905,8 @@ class BpjsAntreanMonitorController extends Controller
             // Jhon | 2026-11-27 11:06 WITA | TAMBAH: grant reservasi UUID dari sumber SIMRS, terikat sesi selama dua jam.
             $verificationToken = null;
             // Jhon | 2026-11-27 11:09 WITA | UBAH: grant hanya untuk surat kosong pada kedua sumber dan hasil BPJS yang valid; gagal pencarian bukan bukti kosong.
-            $verificationAllowed = $status === 'BELUM_ADA_SURAT_KONTROL'
+            // Jhon | 2026-12-02 18:32 WITA | UBAH: izinkan verifikasi surat SIMRS yang belum ditemukan di BPJS, tetap mensyaratkan pencarian BPJS valid tanpa kandidat surat.
+            $verificationAllowed = in_array($status, ['BELUM_ADA_SURAT_KONTROL', 'ADA_SIMRS_TIDAK_BPJS'], true)
                 && $bpjsListValid && in_array($kodeResponsBpjs, ['200', '201'], true)
                 && !collect($kandidatIdentitas)->contains(function ($candidate) use ($matcher) { return $matcher->number($candidate) !== ''; });
             if ($verificationAllowed && !\Illuminate\Support\Facades\Validator::make(['norec'=>$norecWajib], ['norec'=>'required|uuid'])->fails()) {
