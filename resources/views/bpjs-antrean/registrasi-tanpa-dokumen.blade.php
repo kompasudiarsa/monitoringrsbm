@@ -19,7 +19,7 @@
 <form class="gap-form" method="GET" action="{{ route('bpjs-antrean.registrasi-tanpa-dokumen') }}">
 <label>Jenis Pemeriksaan<select name="mode_registrasi"><option value="TANPA_RESERVASI" {{ $filters['mode']==='TANPA_RESERVASI'?'selected':'' }}>Registrasi tanpa reservasi</option><option value="TANPA_SURAT" {{ $filters['mode']==='TANPA_SURAT'?'selected':'' }}>Registrasi tanpa surat kontrol SIMRS</option></select></label>
 <label>Tanggal Registrasi Awal<input type="date" name="dari" value="{{ $filters['dari'] }}" required></label><label>Tanggal Registrasi Akhir<input type="date" name="sampai" value="{{ $filters['sampai'] }}" required></label><div class="gap-footer"><div class="gap-tools">
-<a class="gap-link secondary" href="{{ route('bpjs-antrean.registrasi-tanpa-dokumen',['mode_registrasi'=>$filters['mode'],'dari'=>$filters['dari'],'sampai'=>$filters['sampai'],'export'=>'excel']) }}">Unduh Excel (.xml)</a>
+<a class="gap-link secondary" href="{{ route('bpjs-antrean.registrasi-tanpa-dokumen',['mode_registrasi'=>$filters['mode'],'dari'=>$filters['dari'],'sampai'=>$filters['sampai'],'export'=>'excel']) }}">Unduh Excel (.xls)</a>
 <a class="gap-link secondary" target="_blank" rel="noopener" href="{{ route('bpjs-antrean.registrasi-tanpa-dokumen',['mode_registrasi'=>$filters['mode'],'dari'=>$filters['dari'],'sampai'=>$filters['sampai'],'export'=>'print']) }}">Cetak / PDF</a>
 </div><div class="gap-tools"><button type="submit">Terapkan Filter</button><a class="gap-link secondary" href="{{ route('bpjs-antrean.registrasi-tanpa-dokumen') }}">Bersihkan Filter</a></div></div>
 </form><p style="margin-bottom:0">Ekspor seluruh hasil filter yang sedang ditampilkan, maksimal 2.500 registrasi. Setelah mengubah pilihan, klik Terapkan Filter terlebih dahulu.</p></div>

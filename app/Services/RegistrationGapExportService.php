@@ -25,11 +25,10 @@ class RegistrationGapExportService
         foreach($items as $i=>$item)$rows[]=[$i+1,data_get($item,'noregistrasi',''),data_get($item,'tglregistrasi',''),data_get($item,'nocm',''),data_get($item,'namapasien',''),data_get($item,'namaruangan',''),data_get($item,'registrasi_status.label','Belum tersedia')];
         $title=$filters['mode']==='TANPA_RESERVASI'?'Registrasi Tanpa Reservasi':'Registrasi Tanpa Surat Kontrol SIMRS';
         if($format==='print')return response()->view('bpjs-antrean.registrasi-tanpa-dokumen-print',compact('headers','rows','filters','title'))->header('Cache-Control','private, no-store');
-        return response()->streamDownload(function()use($headers,$rows,$filters,$title){
-            $xml=static function($v){$v=preg_replace('/[^\x09\x0A\x0D\x20-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u','',(string)$v);return htmlspecialchars($v ?? '',ENT_XML1|ENT_QUOTES,'UTF-8');};
-            echo '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Registrasi"><Table>';
-            foreach(array_merge([[$title],['Tanggal Registrasi',$filters['dari'],$filters['sampai']],['Jumlah',count($rows)],$headers],$rows) as $row){echo '<Row>';foreach($row as $v)echo '<Cell><Data ss:Type="String">'.$xml($v).'</Data></Cell>';echo '</Row>';}
-            echo '</Table></Worksheet></Workbook>';
-        },'Registrasi-'.$filters['mode'].'-'.$filters['dari'].'-'.$filters['sampai'].'.xml',['Content-Type'=>'application/vnd.ms-excel; charset=UTF-8','Cache-Control'=>'private, no-store']);
+        // Jhon | 2026-12-02 09:57 WITA | UBAH: Excel BIFF8 .xls sebenarnya, collector dan cetak tidak berubah.
+        return (new ExcelXlsWriter)->download(
+            array_merge([[$title],['Tanggal Registrasi',$filters['dari'],$filters['sampai']],['Jumlah',count($rows)],$headers],$rows),
+            'Registrasi-'.$filters['mode'].'-'.$filters['dari'].'-'.$filters['sampai'].'.xls'
+        );
     }
 }

@@ -881,7 +881,7 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
         {{-- Jhon | 2026-11-30 13:54 WITA | UBAH: satukan ekspor dan aksi filter dalam satu footer. --}}
         <div class="surkon-filter-footer">
         <div class="filter-actions" aria-label="Ekspor laporan">
-            <a class="btn-filter-secondary" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page','export']), ['export'=>'excel'])) }}">Unduh Excel (.xml)</a>
+            <a class="btn-filter-secondary" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page','export']), ['export'=>'excel'])) }}">Unduh Excel (.xls)</a>
             <a class="btn-filter-secondary" target="_blank" rel="noopener" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page','export']), ['export'=>'print'])) }}">Cetak / PDF</a>
         </div>
         <div class="filter-actions">
