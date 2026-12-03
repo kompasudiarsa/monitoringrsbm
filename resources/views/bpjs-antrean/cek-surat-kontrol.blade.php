@@ -812,6 +812,8 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
                     <option value="BPJS_GAGAL" {{ $filters['status'] === 'BPJS_GAGAL' ? 'selected' : '' }}>Pengecekan BPJS Gagal</option>
                     <option value="ADA_DI_BPJS_BELUM_SIMRS" {{ $filters['status'] === 'ADA_DI_BPJS_BELUM_SIMRS' ? 'selected' : '' }}>Ada di BPJS, belum SIMRS</option>
                     <option value="BELUM_ADA_SURAT_KONTROL" {{ $filters['status'] === 'BELUM_ADA_SURAT_KONTROL' ? 'selected' : '' }}>Belum Ada Surat Kontrol</option>
+                    {{-- Jhon | 2026-12-03 15:25 WITA | TAMBAH: pilihan filter tidak ada surat kontrol dengan alasan reservasi. --}}
+                    <option value="TIDAK_SURAT_DENGAN_ALASAN" {{ $filters['status'] === 'TIDAK_SURAT_DENGAN_ALASAN' ? 'selected' : '' }}>Tidak Ada Surat Kontrol — Dengan Alasan</option>
                     {{-- Jhon | 2026-11-27 11:35 WITA | TAMBAH: pisahkan surat kosong berdasarkan verifikasi petugas tersimpan. --}}
                     {{-- Jhon | 2026-11-27 12:34 WITA | TAMBAH: dua filter berdasarkan pilihan petugas yang tersimpan. --}}
                     <option value="VERIFIKASI_SURAT_ADA" {{ $filters['status'] === 'VERIFIKASI_SURAT_ADA' ? 'selected' : '' }}>Verifikasi — Ada Surat Kontrol</option>
@@ -826,7 +828,8 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
             <div class="filter-field">
                 <label for="status-registrasi">Status Registrasi Pasien</label>
                 <select id="status-registrasi" name="status_registrasi">
-                    @foreach(['ALL'=>'Semua Status Registrasi','BELUM_REGISTRASI'=>'Belum teregistrasi','BELUM_DIPERIKSA'=>'Belum tercatat diperiksa','SEDANG_DIPERIKSA'=>'Sedang diperiksa','SELESAI'=>'Selesai diperiksa','CLOSING'=>'Sudah closing','AMBIGU'=>'Registrasi ambigu','DATA_PENCOCOKAN_KOSONG'=>'Data pencocokan belum lengkap','TIDAK_TERSEDIA'=>'Status registrasi belum tersedia'] as $code => $label)
+                    {{-- Jhon | 2026-12-03 15:13 WITA | UBAH: label BELUM_REGISTRASI menjadi Belum/Tidak Teregistrasi tanpa mengubah kode atau pencocokan. --}}
+                    @foreach(['ALL'=>'Semua Status Registrasi','BELUM_REGISTRASI'=>'Belum/Tidak Teregistrasi','BELUM_DIPERIKSA'=>'Belum tercatat diperiksa','SEDANG_DIPERIKSA'=>'Sedang diperiksa','SELESAI'=>'Selesai diperiksa','CLOSING'=>'Sudah closing','AMBIGU'=>'Registrasi ambigu','DATA_PENCOCOKAN_KOSONG'=>'Data pencocokan belum lengkap','TIDAK_TERSEDIA'=>'Status registrasi belum tersedia'] as $code => $label)
                         <option value="{{ $code }}" {{ ($filters['status_registrasi'] ?? 'CLOSING') === $code ? 'selected' : '' }}>{{ $label }}</option>
                     @endforeach
                 </select>
@@ -920,18 +923,26 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
         </div>
         <div class="stat-card">
             {{-- Jhon | 2026-11-23 18:31 WITA | UBAH: status pembandingan nomor surat, poli, dokter. --}}
-            <div class="stat-label">Surat Kontrol di SIMRS dan BPJS</div>
+            {{-- Jhon | 2026-12-03 15:22 WITA | UBAH: label kartu diperjelas sesuai istilah pengguna; hitungan tetap. --}}
+            <div class="stat-label">Ada Surat Kontrol di SIMRS dan BPJS</div>
             <div class="stat-value">{{ $summary['ada_di_simrs'] }}</div>
             <div style="color:#0369a1;font-weight:700;margin-top:6px">{{ $surkonPercentage($summary['ada_di_simrs'] ?? null, $summary['jumlah_surat_bpjs'] ?? null) }} <small>dari total surat kontrol BPJS</small></div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Surat Kontrol di BPJS, Belum di SIMRS</div>
+            {{-- Jhon | 2026-12-03 15:22 WITA | UBAH: label kartu diperjelas sesuai istilah pengguna; hitungan tetap. --}}
+            <div class="stat-label">Ada Surat Kontrol di BPJS, tidak ada di SIMRS</div>
             <div class="stat-value">{{ $summary['ada_di_bpjs_belum_simrs'] }}</div>
             <div style="color:#0369a1;font-weight:700;margin-top:6px">{{ $surkonPercentage($summary['ada_di_bpjs_belum_simrs'] ?? null, $summary['jumlah_surat_bpjs'] ?? null) }} <small>dari total surat kontrol BPJS</small></div>
         </div>
         <div class="stat-card">
             <div class="stat-label">Belum Ada Surat Kontrol</div>
             <div class="stat-value">{{ $summary['belum_ada_surat_kontrol'] }}</div>
+        </div>
+        {{-- Jhon | 2026-12-03 15:15 WITA | TAMBAH: ringkasan tanpa surat BPJS yang memiliki alasan reservasi. --}}
+        <div class="stat-card">
+            <div class="stat-label">Tidak Ada Surat Kontrol — Dengan Alasan</div>
+            <div class="stat-value">{{ $summary['tidak_surat_dengan_alasan'] ?? 0 }}</div>
+            {{-- Jhon | 2026-12-03 15:24 WITA | UBAH: hapus keterangan tambahan kartu alasan sesuai permintaan; judul dan nilai tetap. --}}
         </div>
         <div class="stat-card">
             <div class="stat-label">Belum Ada Surat Kontrol — Belum Verifikasi</div>
@@ -950,10 +961,7 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
             <div class="stat-label">Data Tidak Lengkap</div>
             <div class="stat-value">{{ $summary['data_tidak_lengkap'] }}</div>
         </div>
-        <div class="stat-card">
-            <div class="stat-label">Pengecekan BPJS Gagal</div>
-            <div class="stat-value">{{ $summary['bpjs_gagal'] }}</div>
-        </div>
+        {{-- Jhon | 2026-12-03 15:20 WITA | UBAH: kartu Pengecekan BPJS Gagal dihapus; filter dan penanganan kegagalan tetap. --}}
     </div>
 
     {{-- Jhon | 2026-11-23 18:31 WITA | UBAH: status pembandingan nomor surat, poli, dokter. --}}
@@ -1038,7 +1046,10 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
                             {{-- Jhon | 2026-11-27 11:12 WITA | PINDAH: verifikasi pada Status, di luar rincian agar tidak tersembunyi/ikut dipindah ke modal status. --}}
                                 {{-- Jhon | 2026-11-27 11:06 WITA | TAMBAH: verifikasi reservasi terpilih, bukan UUID contoh yang di-hardcode. --}}
                                 {{-- Jhon | 2026-12-02 18:32 WITA | UBAH: tombol mengikuti grant untuk surat belum ada di BPJS, termasuk surat yang sudah ada di SIMRS. --}}
-                                @if(!empty($row['verification_token']))
+                                {{-- Jhon | 2026-12-03 14:56 WITA | TAMBAH: tampilkan alasan escaped dan gantikan tombol verifikasi bila terisi. --}}
+                                @if(trim((string) ($row['alasanreservasi'] ?? '')) !== '')
+                                <p class="reservation-reason" style="margin:6px 0;color:#92400e;font-weight:600">Alasan reservasi: {{ $row['alasanreservasi'] }}</p>
+                                @elseif(!empty($row['verification_token']))
                                 <button type="button" class="btn-mini surat-verify" data-verified="{{ ($row['verification_saved'] ?? null) === null ? 'unknown' : ($row['verification_saved'] ? 'yes' : 'no') }}" data-bpjs="{{ $row['verification_bpjs'] ?? '' }}" data-problem="{{ $row['verification_problem'] ?? '' }}" data-note="{{ $row['verification_note'] ?? '' }}" data-token="{{ $row['verification_token'] ?? '' }}" data-norec="{{ $row['verification_norec'] ?? '' }}" @if(empty($row['verification_token'])) disabled @endif>{{ ($row['verification_saved'] ?? null) === null ? 'Status verifikasi belum terbaca' : ($row['verification_saved'] ? 'Sudah diverifikasi' : 'Belum diverifikasi') }}</button>
                                 {{-- Jhon | 2026-11-27 16:42 WITA | TAMBAH: label permasalahan di samping verifikasi tersimpan. --}}
                                 <span class="verification-problem-label" style="display:inline-block;margin-left:6px;color:#334155;font-weight:600" @if(($row['verification_saved'] ?? false) !== true) hidden @endif>{{ ['rujukan'=>'Rujukan','sep'=>'SEP','jadwal_poli'=>'Jadwal Poli','lainnya'=>'Lainnya','kontrol_internal'=>'Kontrol Internal','rujukan_habis'=>'Rujukan Habis','rujuk_internal'=>'Rujuk Internal'][$row['verification_problem'] ?? ''] ?? '' }}</span>

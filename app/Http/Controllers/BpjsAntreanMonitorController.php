@@ -906,7 +906,9 @@ class BpjsAntreanMonitorController extends Controller
             $verificationToken = null;
             // Jhon | 2026-11-27 11:09 WITA | UBAH: grant hanya untuk surat kosong pada kedua sumber dan hasil BPJS yang valid; gagal pencarian bukan bukti kosong.
             // Jhon | 2026-12-02 18:32 WITA | UBAH: izinkan verifikasi surat SIMRS yang belum ditemukan di BPJS, tetap mensyaratkan pencarian BPJS valid tanpa kandidat surat.
-            $verificationAllowed = in_array($status, ['BELUM_ADA_SURAT_KONTROL', 'ADA_SIMRS_TIDAK_BPJS'], true)
+            // Jhon | 2026-12-03 14:56 WITA | TAMBAH: alasan reservasi terisi menggantikan aksi verifikasi; jangan terbitkan grant tersembunyi.
+            $alasanReservasi = trim((string) data_get($row, 'alasanreservasi', ''));
+            $verificationAllowed = $alasanReservasi === '' && in_array($status, ['BELUM_ADA_SURAT_KONTROL', 'ADA_SIMRS_TIDAK_BPJS'], true)
                 && $bpjsListValid && in_array($kodeResponsBpjs, ['200', '201'], true)
                 && !collect($kandidatIdentitas)->contains(function ($candidate) use ($matcher) { return $matcher->number($candidate) !== ''; });
             if ($verificationAllowed && !\Illuminate\Support\Facades\Validator::make(['norec'=>$norecWajib], ['norec'=>'required|uuid'])->fails()) {
@@ -955,6 +957,8 @@ class BpjsAntreanMonitorController extends Controller
                 // Jhon | 2026-11-28 08:49 WITA | TAMBAH: teruskan penanda pembuatan dari respons SIMRS, tanpa menyimpulkan dari nomor surat.
                 'buatreservasi' => data_get($row, 'buatreservasi'),
                 'buatsurkon' => data_get($row, 'buatsurkon'),
+                // Jhon | 2026-12-03 14:56 WITA | TAMBAH: teruskan alasan reservasi ke kolom status.
+                'alasanreservasi' => $alasanReservasi,
                 'kodepoli_simrs' => data_get($row, 'kodepolibpjs'),
                 'kandidat_bpjs' => array_map(function ($candidate) use ($matcher) {
                     return [
@@ -1026,6 +1030,13 @@ class BpjsAntreanMonitorController extends Controller
                 // Jhon | 2026-11-27 11:35 WITA | TAMBAH: dua filter verifikasi sebelum hitungan/pagination, null tidak dianggap belum.
                 // Jhon | 2026-11-27 12:34 WITA | TAMBAH: filter jawaban petugas tersimpan, terpisah dari pencocokan otomatis BPJS.
                 // Jhon | 2026-11-30 09:09 WITA | TAMBAH: filter khusus buatsurkon true; status verifikasi manual tidak menentukan hasil BPJS.
+                // Jhon | 2026-12-03 15:25 WITA | TAMBAH: filter alasan memakai kriteria kartu sebelum ringkasan, pagination, dan ekspor.
+                if ($statusFilter === 'TIDAK_SURAT_DENGAN_ALASAN') {
+                    return $items->filter(function ($item) {
+                        return in_array($item['status'], ['BELUM_ADA_SURAT_KONTROL', 'ADA_SIMRS_TIDAK_BPJS'], true)
+                            && trim((string) ($item['alasanreservasi'] ?? '')) !== '';
+                    });
+                }
                 if ($statusFilter === 'SURKON_SIMRS_TIDAK_BPJS') return $items->where('surkon_simrs_missing_bpjs', true);
                 if (in_array($statusFilter, ['VERIFIKASI_SURAT_ADA','VERIFIKASI_SURAT_TIDAK'], true)) {
                     $answer = $statusFilter === 'VERIFIKASI_SURAT_ADA' ? 'ada' : 'tidak';
@@ -1099,6 +1110,11 @@ class BpjsAntreanMonitorController extends Controller
             'belum_surat_belum_verifikasi' => $hasilCollection->filter(function ($item) { return $item['status'] === 'BELUM_ADA_SURAT_KONTROL' && !empty($item['verification_token']) && ($item['verification_saved'] ?? null) === false; })->count(),
             'belum_surat_sudah_verifikasi' => $hasilCollection->filter(function ($item) { return $item['status'] === 'BELUM_ADA_SURAT_KONTROL' && !empty($item['verification_token']) && ($item['verification_saved'] ?? null) === true; })->count(),
             'belum_ada_surat_kontrol' => $hasilCollection->where('status', 'BELUM_ADA_SURAT_KONTROL')->count(),
+            // Jhon | 2026-12-03 15:15 WITA | TAMBAH: rincian terfilter tanpa surat BPJS dengan alasan, tidak mengubah kategori maupun total lama.
+            'tidak_surat_dengan_alasan' => $hasilCollection->filter(function ($item) {
+                return in_array($item['status'], ['BELUM_ADA_SURAT_KONTROL', 'ADA_SIMRS_TIDAK_BPJS'], true)
+                    && trim((string) ($item['alasanreservasi'] ?? '')) !== '';
+            })->count(),
             'data_tidak_lengkap' => $hasilCollection->where('status', 'DATA_TIDAK_LENGKAP')->count(),
         ];
         // Jhon | 2026-12-01 11:59 WITA | UBAH: definisi total BPJS sesuai pengguna = dua kategori rekonsiliasi terfilter, satuan reservasi.
