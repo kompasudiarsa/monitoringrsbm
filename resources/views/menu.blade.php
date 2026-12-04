@@ -401,6 +401,16 @@
 
         </a>
 
+        {{-- Jhon | 2026-12-04 11:04 WITA | TAMBAH: menu hanya terlihat untuk sesi dengan mapping ruangan 355. --}}
+        @if(\App\Services\ToolsItAccess::allows(session('monitoring_auth')))
+        <a href="{{ route('tools-it.index') }}" class="menu-card card-sirs">
+            <div class="icon-box" aria-hidden="true">⚙</div>
+            <h2>Tools IT</h2>
+            <p class="menu-description">Pengecekan dan perbaikan masalah data SIMRS untuk petugas IT.</p>
+            <div class="menu-footer"><span>Buka Tools IT</span><span class="arrow">→</span></div>
+        </a>
+        @endif
+
     </div>
 
 </div>

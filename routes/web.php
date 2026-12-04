@@ -219,3 +219,14 @@ Route::post('/bpjs-antrean/surat-kontrol-buat', [\App\Http\Controllers\SuratKont
 
 // Jhon | 2026-11-28 16:44 WITA | TAMBAH: opsi pembuatan terproteksi sesi dan CSRF.
 Route::post('/bpjs-antrean/surat-kontrol-pilihan', [\App\Http\Controllers\SuratKontrolCreateController::class, 'options'])->middleware('throttle:30,1')->name('bpjs-antrean.surat-kontrol-pilihan');
+
+// Jhon | 2026-12-04 11:04 WITA | TAMBAH: semua endpoint Tools IT wajib mapping ruangan 355, selain sesi login global.
+Route::prefix('tools-it')->name('tools-it.')->middleware(\App\Http\Middleware\ToolsItRoom::class)->group(function () {
+    Route::get('/', [\App\Http\Controllers\ToolsItController::class, 'index'])->name('index');
+    // Jhon | 2026-12-04 11:11 WITA | TAMBAH: halaman Error Pasien Closing memakai pembatasan akses Tools IT yang sama.
+    Route::get('/error-pasien-closing', [\App\Http\Controllers\ToolsItController::class, 'closing'])->name('closing');
+    // Jhon | 2026-12-04 11:23 WITA | TAMBAH: pencarian POST dengan CSRF, sesi dan middleware ruangan355.
+    Route::post('/error-pasien-closing', [\App\Http\Controllers\ToolsItController::class, 'searchClosing'])->middleware('throttle:30,1')->name('closing.search');
+    // Jhon | 2026-12-04 11:33 WITA | TAMBAH: aksi tulis tetap dalam middleware room355 dan CSRF web.
+    Route::post('/error-pasien-closing/update', [\App\Http\Controllers\ToolsItController::class, 'updateClosing'])->middleware('throttle:10,1')->name('closing.update');
+});

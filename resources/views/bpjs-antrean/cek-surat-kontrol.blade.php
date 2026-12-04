@@ -909,15 +909,23 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
                 ? number_format($value * 100 / $total, 1, ',', '.') . '%' : '—';
         };
     @endphp
+    {{-- Jhon | 2026-12-04 10:51 WITA | TAMBAH: angka kartu menautkan detail dengan seluruh filter aktif, reset halaman dan tanpa ekspor otomatis. --}}
+    {{-- Jhon | 2026-12-04 10:55 WITA | UBAH: perluas area tautan ke seluruh kartu, tetap native untuk klik/keyboard/tab baru. --}}
+    <style>
+        .stats .stat-card { position: relative; }
+        .stats .surkon-card-link::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
+        .stats .stat-card:has(.surkon-card-link):hover { box-shadow: 0 0 0 2px #38bdf8; }
+        .stats .surkon-card-link:focus-visible::after { outline: 3px solid #0284c7; outline-offset: 2px; }
+    </style>
     <div class="stats">
         {{-- Jhon | 2026-12-01 12:05 WITA | PINDAH: total, rincian ketersediaan, tindak lanjut dan kegagalan; semua nilai tetap. --}}
         <div class="stat-card">
             <div class="stat-label">Total Reservasi BPJS</div>
-            <div class="stat-value">{{ $summary['total_simrs'] }}</div>
+            <div class="stat-value"><a class="surkon-card-link" style="color:inherit;text-decoration:none" title="Tampilkan detail kartu ini" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page', 'export', 'detail_surkon']), ['detail_surkon' => 'total_simrs'])) }}#surkon-detail">{{ $summary['total_simrs'] }}</a></div>
         </div>
         <div class="stat-card">
             <div class="stat-label">Total Surat Kontrol BPJS</div>
-            <div class="stat-value">{{ isset($summary['jumlah_surat_bpjs']) ? number_format($summary['jumlah_surat_bpjs'], 0, ',', '.') : '—' }}</div>
+            <div class="stat-value"><a class="surkon-card-link" style="color:inherit;text-decoration:none" title="Tampilkan detail kartu ini" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page', 'export', 'detail_surkon']), ['detail_surkon' => 'jumlah_surat_bpjs'])) }}#surkon-detail">{{ isset($summary['jumlah_surat_bpjs']) ? number_format($summary['jumlah_surat_bpjs'], 0, ',', '.') : '—' }}</a></div>
             <div style="color:#0369a1;font-weight:700;margin:6px 0">{{ $surkonPercentage($summary['jumlah_surat_bpjs'] ?? null, $summary['total_simrs'] ?? null) }} <small>dari total reservasi</small></div>
             <small>Ada di SIMRS dan BPJS + ada di BPJS, belum di SIMRS. Sesuai filter aktif; dihitung per reservasi, bukan nomor surat unik.</small>
         </div>
@@ -925,52 +933,59 @@ $bpjsMessage = data_get($dataBpjs, 'metaData.message', data_get($dataBpjs, 'meta
             {{-- Jhon | 2026-11-23 18:31 WITA | UBAH: status pembandingan nomor surat, poli, dokter. --}}
             {{-- Jhon | 2026-12-03 15:22 WITA | UBAH: label kartu diperjelas sesuai istilah pengguna; hitungan tetap. --}}
             <div class="stat-label">Ada Surat Kontrol di SIMRS dan BPJS</div>
-            <div class="stat-value">{{ $summary['ada_di_simrs'] }}</div>
+            <div class="stat-value"><a class="surkon-card-link" style="color:inherit;text-decoration:none" title="Tampilkan detail kartu ini" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page', 'export', 'detail_surkon']), ['detail_surkon' => 'ada_di_simrs'])) }}#surkon-detail">{{ $summary['ada_di_simrs'] }}</a></div>
             <div style="color:#0369a1;font-weight:700;margin-top:6px">{{ $surkonPercentage($summary['ada_di_simrs'] ?? null, $summary['jumlah_surat_bpjs'] ?? null) }} <small>dari total surat kontrol BPJS</small></div>
         </div>
         <div class="stat-card">
             {{-- Jhon | 2026-12-03 15:22 WITA | UBAH: label kartu diperjelas sesuai istilah pengguna; hitungan tetap. --}}
             <div class="stat-label">Ada Surat Kontrol di BPJS, tidak ada di SIMRS</div>
-            <div class="stat-value">{{ $summary['ada_di_bpjs_belum_simrs'] }}</div>
+            <div class="stat-value"><a class="surkon-card-link" style="color:inherit;text-decoration:none" title="Tampilkan detail kartu ini" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page', 'export', 'detail_surkon']), ['detail_surkon' => 'ada_di_bpjs_belum_simrs'])) }}#surkon-detail">{{ $summary['ada_di_bpjs_belum_simrs'] }}</a></div>
             <div style="color:#0369a1;font-weight:700;margin-top:6px">{{ $surkonPercentage($summary['ada_di_bpjs_belum_simrs'] ?? null, $summary['jumlah_surat_bpjs'] ?? null) }} <small>dari total surat kontrol BPJS</small></div>
         </div>
         <div class="stat-card">
             <div class="stat-label">Belum Ada Surat Kontrol</div>
-            <div class="stat-value">{{ $summary['belum_ada_surat_kontrol'] }}</div>
+            <div class="stat-value"><a class="surkon-card-link" style="color:inherit;text-decoration:none" title="Tampilkan detail kartu ini" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page', 'export', 'detail_surkon']), ['detail_surkon' => 'belum_ada_surat_kontrol'])) }}#surkon-detail">{{ $summary['belum_ada_surat_kontrol'] }}</a></div>
         </div>
         {{-- Jhon | 2026-12-03 15:15 WITA | TAMBAH: ringkasan tanpa surat BPJS yang memiliki alasan reservasi. --}}
         <div class="stat-card">
             <div class="stat-label">Tidak Ada Surat Kontrol — Dengan Alasan</div>
-            <div class="stat-value">{{ $summary['tidak_surat_dengan_alasan'] ?? 0 }}</div>
+            <div class="stat-value"><a class="surkon-card-link" style="color:inherit;text-decoration:none" title="Tampilkan detail kartu ini" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page', 'export', 'detail_surkon']), ['detail_surkon' => 'tidak_surat_dengan_alasan'])) }}#surkon-detail">{{ $summary['tidak_surat_dengan_alasan'] ?? 0 }}</a></div>
             {{-- Jhon | 2026-12-03 15:24 WITA | UBAH: hapus keterangan tambahan kartu alasan sesuai permintaan; judul dan nilai tetap. --}}
         </div>
         <div class="stat-card">
             <div class="stat-label">Belum Ada Surat Kontrol — Belum Verifikasi</div>
-            <div class="stat-value">{{ $summary['belum_surat_belum_verifikasi'] ?? 0 }}</div>
+            <div class="stat-value"><a class="surkon-card-link" style="color:inherit;text-decoration:none" title="Tampilkan detail kartu ini" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page', 'export', 'detail_surkon']), ['detail_surkon' => 'belum_surat_belum_verifikasi'])) }}#surkon-detail">{{ $summary['belum_surat_belum_verifikasi'] ?? 0 }}</a></div>
         </div>
         <div class="stat-card" style="border:1px solid #fca5a5;background:#fef2f2;color:#991b1b">
             <div class="stat-label">Ada di SIMRS, Tidak Ada di BPJS</div>
-            <div class="stat-value">{{ $summary['ada_simrs_tidak_bpjs'] }}</div>
+            <div class="stat-value"><a class="surkon-card-link" style="color:inherit;text-decoration:none" title="Tampilkan detail kartu ini" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page', 'export', 'detail_surkon']), ['detail_surkon' => 'ada_simrs_tidak_bpjs'])) }}#surkon-detail">{{ $summary['ada_simrs_tidak_bpjs'] }}</a></div>
         </div>
         <div class="stat-card" style="border:1px solid #fca5a5;background:#fef2f2;color:#991b1b">
             <div class="stat-label">Dibuatkan Surkon di SIMRS, Tidak Ditemukan di BPJS</div>
-            <div class="stat-value">{{ $summary['surkon_simrs_tidak_bpjs_pasien'] ?? 0 }} pasien</div>
+            <div class="stat-value"><a class="surkon-card-link" style="color:inherit;text-decoration:none" title="Tampilkan detail kartu ini" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page', 'export', 'detail_surkon']), ['detail_surkon' => 'surkon_simrs_tidak_bpjs_pasien'])) }}#surkon-detail">{{ $summary['surkon_simrs_tidak_bpjs_pasien'] ?? 0 }} pasien</a></div>
             <small>{{ $summary['surkon_simrs_tidak_bpjs_reservasi'] ?? 0 }} reservasi · pasien dihitung dari kartu unik · sesuai periode/filter pencarian BPJS</small>
         </div>
         <div class="stat-card">
             <div class="stat-label">Data Tidak Lengkap</div>
-            <div class="stat-value">{{ $summary['data_tidak_lengkap'] }}</div>
+            <div class="stat-value"><a class="surkon-card-link" style="color:inherit;text-decoration:none" title="Tampilkan detail kartu ini" href="{{ route('bpjs-antrean.cek-surat-kontrol', array_merge(request()->except(['page', 'export', 'detail_surkon']), ['detail_surkon' => 'data_tidak_lengkap'])) }}#surkon-detail">{{ $summary['data_tidak_lengkap'] }}</a></div>
         </div>
         {{-- Jhon | 2026-12-03 15:20 WITA | UBAH: kartu Pengecekan BPJS Gagal dihapus; filter dan penanganan kegagalan tetap. --}}
     </div>
 
     {{-- Jhon | 2026-11-23 18:31 WITA | UBAH: status pembandingan nomor surat, poli, dokter. --}}
     {{-- Jhon | 2026-11-23 20:39 WITA | UBAH: hapus dua kartu ringkasan tambahan sesuai gambar pengguna. --}}
-    <div class="table-card">
+    <div class="table-card" id="surkon-detail">
         <div class="table-header">
             {{-- Jhon | 2026-11-23 18:17 WITA | UBAH: judul daftar khusus reservasi BPJS. --}}
             <div class="table-title">
                 Hasil Pembandingan Surat Kontrol Reservasi BPJS
+                {{-- Jhon | 2026-12-04 10:51 WITA | TAMBAH: bedakan satuan pasien unik dari baris reservasi detail. --}}
+                @if(request('detail_surkon'))
+                <p style="font-size:13px;font-weight:400">Detail terpilih: {{ $hasil->total() }} reservasi.
+                    @if(request('detail_surkon') === 'surkon_simrs_tidak_bpjs_pasien') Dari {{ $summary['surkon_simrs_tidak_bpjs_pasien'] ?? 0 }} pasien unik; satu pasien bisa memiliki beberapa reservasi. @endif
+                    <a href="{{ route('bpjs-antrean.cek-surat-kontrol', request()->except(['detail_surkon', 'page', 'export'])) }}#surkon-detail">Tampilkan semua hasil filter</a>
+                </p>
+                @endif
             </div>
         </div>
 

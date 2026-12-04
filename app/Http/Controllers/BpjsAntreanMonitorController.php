@@ -1119,6 +1119,22 @@ class BpjsAntreanMonitorController extends Controller
         ];
         // Jhon | 2026-12-01 11:59 WITA | UBAH: definisi total BPJS sesuai pengguna = dua kategori rekonsiliasi terfilter, satuan reservasi.
         $summary['jumlah_surat_bpjs'] = $summary['ada_di_simrs'] + $summary['ada_di_bpjs_belum_simrs'];
+        // Jhon | 2026-12-04 10:51 WITA | TAMBAH: detail kartu adalah irisan hasil filter aktif; ringkasan tetap dan ekspor/pagination memakai detail yang sama.
+        $cardDetail = (string) $request->query('detail_surkon', '');
+        $hasilCollection = $hasilCollection->filter(function ($item) use ($cardDetail) {
+            switch ($cardDetail) {
+                case 'jumlah_surat_bpjs': return in_array($item['status'], ['ADA_DI_SIMRS', 'ADA_DI_BPJS_BELUM_SIMRS'], true);
+                case 'ada_di_simrs': return $item['status'] === 'ADA_DI_SIMRS';
+                case 'ada_di_bpjs_belum_simrs': return $item['status'] === 'ADA_DI_BPJS_BELUM_SIMRS';
+                case 'belum_ada_surat_kontrol': return $item['status'] === 'BELUM_ADA_SURAT_KONTROL';
+                case 'tidak_surat_dengan_alasan': return in_array($item['status'], ['BELUM_ADA_SURAT_KONTROL', 'ADA_SIMRS_TIDAK_BPJS'], true) && trim((string) ($item['alasanreservasi'] ?? '')) !== '';
+                case 'belum_surat_belum_verifikasi': return $item['status'] === 'BELUM_ADA_SURAT_KONTROL' && !empty($item['verification_token']) && ($item['verification_saved'] ?? null) === false;
+                case 'ada_simrs_tidak_bpjs': return $item['status'] === 'ADA_SIMRS_TIDAK_BPJS';
+                case 'surkon_simrs_tidak_bpjs_pasien': return !empty($item['surkon_simrs_missing_bpjs']);
+                case 'data_tidak_lengkap': return $item['status'] === 'DATA_TIDAK_LENGKAP';
+                default: return true;
+            }
+        });
         $page = LengthAwarePaginator::resolveCurrentPage();
 
         $hasil = new LengthAwarePaginator(

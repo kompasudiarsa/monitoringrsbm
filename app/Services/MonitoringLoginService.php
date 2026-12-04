@@ -26,6 +26,8 @@ class MonitoringLoginService
         }
         if ($expires <= time()) return null;
         return ['id' => data_get($json, 'response.data.id'),
+            // Jhon | 2026-12-04 11:04 WITA | TAMBAH: simpan ID ruangan minimum dari respons login server, tanpa token upstream.
+            'room_ids' => ToolsItAccess::roomIds(data_get($json, 'response.data.mapLoginUserToRuangan', [])),
             'name' => (string) data_get($json, 'response.data.namaUser', $username), 'expires_at' => $expires];
     }
 }

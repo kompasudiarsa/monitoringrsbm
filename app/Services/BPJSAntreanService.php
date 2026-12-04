@@ -228,19 +228,10 @@ class BpjsAntreanService
         float $startedAt
     ): void {
         try {
-            DB::table('bpjs_antrean_logs')->insert([
-                'method' => $method,
-                'endpoint' => $endpoint,
-                'request_payload' => json_encode($payload),
-                'status_code' => $statusCode,
-                'metadata_code' => data_get($decoded, 'metadata.code'),
-                'metadata_message' => data_get($decoded, 'metadata.message'),
-                'raw_response' => $raw,
-                'decoded_response' => json_encode($decoded, JSON_UNESCAPED_UNICODE),
-                'duration_ms' => (int) ((microtime(true) - $startedAt) * 1000),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            // Jhon | 2026-12-04 11:46 WITA | UBAH: log ringkas bersama; respons asli untuk proses bisnis tidak diubah.
+            DB::table('bpjs_antrean_logs')->insert(BpjsCompactLog::record(
+                $method, $endpoint, $payload, $statusCode, $raw, $decoded, $startedAt, false
+            ));
         } catch (\Throwable $e) {
             // Jangan sampai gagal tulis log membuat aplikasi error.
         }
