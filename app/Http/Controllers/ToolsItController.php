@@ -45,12 +45,36 @@ class ToolsItController extends Controller
         $input = $request->validate(['reason'=>'required|string|max:1000','edit_token'=>'required|string|max:4096','tglpulang'=>'required|date_format:Y-m-d H:i:s','tglclosing'=>'required|date_format:Y-m-d H:i:s']);
         try { $grant = \App\Services\ToolsItClosingGrant::read($input['edit_token'],$request->session()->getId(),(string)$request->session()->get('monitoring_auth.id')); }
         catch (\Throwable $e) { return response()->json(['message'=>'Izin edit tidak valid atau kedaluwarsa. Cari ulang data.'],422); }
+        // Jhon | 2026-12-04 12:16 WITA | PINDAH: jurnal monitoring ditulis sebelum panggilan API; gagal audit tidak mengirim update.
+        $auditId = (string) \Illuminate\Support\Str::uuid();
+        try {
+            $auditDb = \Illuminate\Support\Facades\DB::connection();
+            $auditDb->table('tools_it_closing_audits')->insert([
+                'id'=>$auditId, 'registration_norec'=>$grant['norec'],
+                'actor_id'=>(string)$request->session()->get('monitoring_auth.id'),
+                'old_tglpulang'=>$grant['tglpulang'], 'old_tglclosing'=>null,
+                'new_tglpulang'=>$input['tglpulang'], 'new_tglclosing'=>$input['tglclosing'],
+                'reason'=>$input['reason'], 'status'=>'pending',
+                'created_at'=>\Carbon\Carbon::now('Asia/Makassar'), 'updated_at'=>\Carbon\Carbon::now('Asia/Makassar'),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['message'=>'Audit monitoring belum dapat disimpan. Tidak ada update yang dikirim ke SIMRS.'],503);
+        }
         try {
             $result = $client->updateClosing(['norec'=>$grant['norec'],'expected_tglregistrasi'=>$grant['tglregistrasi'],'expected_tglpulang'=>$grant['tglpulang'],
                 'tglpulang'=>$input['tglpulang'],'tglclosing'=>$input['tglclosing'],'reason'=>$input['reason'],'actor_id'=>(string)$request->session()->get('monitoring_auth.id')]);
         } catch (\Throwable $e) {
+            // Jhon | 2026-12-04 12:16 WITA | TAMBAH: timeout bukan bukti update gagal; pending tetap bisa direkonsiliasi.
+            try { $auditDb->table('tools_it_closing_audits')->where('id',$auditId)->update([
+                'status'=>in_array($e->getCode(),[409,422],true) ? 'rejected' : 'unknown',
+                'updated_at'=>\Carbon\Carbon::now('Asia/Makassar')]); } catch (\Throwable $auditError) {}
             $message = $e instanceof \RuntimeException ? $e->getMessage() : 'Permintaan belum berhasil. Cari ulang untuk memeriksa status sebelum mencoba lagi.';
             return response()->json(['message'=>$message],in_array($e->getCode(),[409,422],true) ? $e->getCode() : 503);
+        }
+        try {
+            $auditDb->table('tools_it_closing_audits')->where('id',$auditId)->update(['status'=>'confirmed','updated_at'=>\Carbon\Carbon::now('Asia/Makassar')]);
+        } catch (\Throwable $e) {
+            return response()->json(['message'=>'Tanggal sudah diperbarui di SIMRS, tetapi konfirmasi audit monitoring belum tersimpan. Cari ulang; jangan kirim ulang update.'],503);
         }
         $request->session()->flash('tools_it_success','Tanggal pulang dan closing berhasil disimpan. Registrasi yang telah closing tidak muncul lagi pada daftar ini.');
         return response()->json(['message'=>'Tanggal berhasil disimpan.','updated'=>true]);
