@@ -2,7 +2,21 @@
 @extends('layouts.app', ['title' => 'Error Pasien Closing'])
 @section('content')
 @include('tools-it.styles')
-<main class="tools-it">
+{{-- Jhon | 2026-12-04 12:05 WITA | UBAH: tabel closing lebih lapang, padding kolom konsisten dan scroll hanya pada tabel. --}}
+<style>
+.tools-it.it-closing{max-width:1480px;box-sizing:border-box;width:100%}
+.it-closing .closing-table-wrap{overflow-x:auto;margin-top:16px;border:1px solid #e2e8f0;border-radius:12px}
+.it-closing .closing-table{border-collapse:collapse;width:100%;min-width:1180px;font-size:14px;text-align:left}
+.it-closing .closing-table th,.it-closing .closing-table td{padding:14px 16px!important;vertical-align:middle;line-height:1.5}
+.it-closing .closing-table th{background:#f0f9ff;color:#334155;font-size:12px;font-weight:700;white-space:nowrap}
+.it-closing .closing-table td{white-space:nowrap}
+.it-closing .closing-table td:nth-child(3),.it-closing .closing-table td:nth-child(5),.it-closing .closing-table td:nth-child(6){white-space:normal;min-width:140px}
+.it-closing .closing-table tbody tr:hover{background:#f8fafc}
+.it-closing .closing-edit{white-space:nowrap;min-height:40px}
+.it-closing input{box-sizing:border-box}
+@media(max-width:600px){.it-closing .it-panel{padding:16px}.it-closing #closing-search>div{min-width:0!important;flex-basis:100%!important}.it-closing #closing-search>button{width:100%}}
+</style>
+<main class="tools-it it-closing">
     <a class="it-back" href="{{ route('tools-it.index') }}">← Tools IT</a>
     <header class="it-header">
         <span class="it-eyebrow">TOOLS IT</span>
@@ -28,14 +42,14 @@
             @if(count($result['data']) === 0)
                 <p>Tidak ada registrasi yang memenuhi kriteria untuk No. Rekam Medis ini.</p>
             @else
-                <div style="overflow-x:auto;margin-top:16px">
-                <table style="border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap">
+                <div class="closing-table-wrap" role="region" aria-label="Daftar registrasi belum closing" tabindex="0">
+                <table class="closing-table">
                     <thead><tr style="background:#f0f9ff;text-align:left"><th style="padding:12px">No.</th><th>No. RM</th><th>Nama pasien</th><th>No. registrasi</th><th>Jenis pelayanan</th><th>Ruangan terakhir</th><th>Tanggal registrasi</th><th>Tanggal pulang</th><th>Closing</th><th>Aksi</th></tr></thead>
                     <tbody>
                     @foreach($result['data'] as $index => $row)
                         <tr style="border-bottom:1px solid #e2e8f0"><td style="padding:12px">{{ ($result['page']-1)*$result['per_page']+$index+1 }}</td><td>{{ $row['nocm'] ?? '—' }}</td><td style="padding:12px">{{ $row['namapasien'] ?? '—' }}</td><td>{{ $row['noregistrasi'] ?? '—' }}</td><td style="padding:12px">{{ $row['jenis_pelayanan'] ?? 'Belum tersedia' }}</td><td>{{ $row['namaruangan'] ?? '—' }}</td><td style="padding:12px">{{ $row['tglregistrasi'] ?? '—' }}</td><td>{{ $row['tglpulang'] ?? '—' }}</td><td style="padding:12px">Belum closing</td><td>
                             @if(!empty($row['edit_token']))
-                            <button type="button" class="closing-edit" data-token="{{ $row['edit_token'] }}" data-registration="{{ $row['noregistrasi'] ?? '' }}" data-pulang="{{ $row['tglpulang'] ?? '' }}" data-masuk="{{ $row['tglregistrasi'] ?? '' }}" style="padding:9px 14px;border:1px solid #bae6fd;border-radius:8px;background:#f0f9ff;color:#0369a1;cursor:pointer">Ubah Tanggal</button>
+                            <button type="button" class="closing-edit" data-token="{{ $row['edit_token'] }}" data-registration="{{ $row['noregistrasi'] ?? '' }}" data-pulang="{{ $row['tglpulang'] ?? '' }}" data-masuk="{{ $row['tglregistrasi'] ?? '' }}" style="padding:9px 14px;border:1px solid #bae6fd;border-radius:8px;background:#f0f9ff;color:#0369a1;cursor:pointer">Update Tanggal</button>
                             @endif
                         </td></tr>
                     @endforeach
@@ -58,20 +72,23 @@
 </main>
 {{-- Jhon | 2026-12-04 11:33 WITA | TAMBAH: modal tanggal per registrasi, WITA eksplisit, tidak mengisi tanggal baru secara otomatis. --}}
 <dialog id="closing-edit-modal" class="shared-status-modal" aria-labelledby="closing-edit-title">
-    <div class="shared-status-header"><h2 id="closing-edit-title">Ubah Tanggal Pulang &amp; Closing</h2><button type="button" id="closing-edit-dismiss" aria-label="Tutup">×</button></div>
+    {{-- Jhon | 2026-12-04 12:02 WITA | UBAH: istilah aksi dan modal menjadi Update sesuai permintaan. --}}
+    <div class="shared-status-header"><h2 id="closing-edit-title">Update Tanggal Pulang &amp; Closing</h2><button type="button" id="closing-edit-dismiss" aria-label="Tutup">×</button></div>
     <form id="closing-edit-form" class="shared-status-body" action="{{ route('tools-it.closing.update') }}" method="POST">
         @csrf<input type="hidden" name="edit_token" id="closing-edit-token">
         <p id="closing-edit-registration"></p>
         {{-- Jhon | 2026-12-04 11:38 WITA | TAMBAH: tanggal registrasi acuan ditampilkan baca-saja dalam modal. --}}
         <p id="closing-edit-masuk"></p>
-        <p>Tanggal dan jam menggunakan WITA. Perubahan disimpan pada registrasi yang dipilih.</p>
+        <p>Tanggal dan jam menggunakan WITA. Format: YYYY-MM-DD HH:mm:ss. Bisa ditempel dari tanggal registrasi.</p>
         <label for="closing-edit-pulang">Tanggal pulang (WITA)</label>
-        <input id="closing-edit-pulang" name="tglpulang" type="datetime-local" step="1" required style="display:block;width:100%;padding:12px;margin:8px 0 18px;border:1px solid #cbd5e1;border-radius:8px">
+        <input id="closing-edit-pulang" name="tglpulang" type="text" placeholder="YYYY-MM-DD HH:mm:ss" maxlength="19" autocomplete="off" spellcheck="false" required style="display:block;width:100%;padding:12px;margin:8px 0 18px;border:1px solid #cbd5e1;border-radius:8px">
         <label for="closing-edit-closing">Tanggal closing (WITA)</label>
-        <input id="closing-edit-closing" name="tglclosing" type="datetime-local" step="1" required style="display:block;width:100%;padding:12px;margin:8px 0 18px;border:1px solid #cbd5e1;border-radius:8px">
-        {{-- Jhon | 2026-12-04 11:38 WITA | UBAH: isian alasan dihapus sesuai permintaan; audit teknis tetap server-side. --}}
+        <input id="closing-edit-closing" name="tglclosing" type="text" placeholder="YYYY-MM-DD HH:mm:ss" maxlength="19" autocomplete="off" spellcheck="false" required style="display:block;width:100%;padding:12px;margin:8px 0 18px;border:1px solid #cbd5e1;border-radius:8px">
+        {{-- Jhon | 2026-12-04 11:59 WITA | UBAH: alasan perubahan wajib diisi untuk audit. --}}
+        <label for="closing-edit-reason">Alasan perubahan</label>
+        <textarea id="closing-edit-reason" name="reason" required maxlength="1000" rows="3" style="display:block;width:100%;padding:12px;margin:8px 0 18px;border:1px solid #cbd5e1;border-radius:8px"></textarea>
         <p id="closing-edit-feedback" role="status" style="color:#b91c1c"></p>
-        <button type="submit" id="closing-edit-save" style="padding:12px 20px;border:0;border-radius:10px;background:#0284c7;color:white;font-weight:700;cursor:pointer">Simpan Perubahan</button>
+        <button type="submit" id="closing-edit-save" style="padding:12px 20px;border:0;border-radius:10px;background:#0284c7;color:white;font-weight:700;cursor:pointer">Update Tanggal</button>
     </form>
 </dialog>
 <script>
@@ -86,8 +103,8 @@
         document.getElementById('closing-edit-registration').textContent = 'No. registrasi: ' + button.dataset.registration;
         document.getElementById('closing-edit-masuk').textContent = 'Tanggal registrasi (WITA): ' + (button.dataset.masuk || '—');
         const pulang = document.getElementById('closing-edit-pulang'), closing = document.getElementById('closing-edit-closing');
-        pulang.value = (button.dataset.pulang || '').replace(' ', 'T');
-        pulang.min = closing.min = (button.dataset.masuk || '').replace(' ', 'T');
+        // Jhon | 2026-12-04 11:53 WITA | UBAH: tanggal teks sama dengan registrasi, dapat disalin/tempel; validasi urutan tetap di server.
+        pulang.value = button.dataset.pulang || '';
         modal.showModal();
     }));
     document.getElementById('closing-edit-dismiss').addEventListener('click', () => { if (!busy) modal.close(); });

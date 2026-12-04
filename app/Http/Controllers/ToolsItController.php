@@ -29,7 +29,7 @@ class ToolsItController extends Controller
         catch (\Throwable $e) { $error = 'Pengecekan belum berhasil. Pastikan API-SIMRS sudah diperbarui dan dapat dihubungi, lalu coba kembali.'; }
         return response()->view('tools-it.closing', ['nocm'=>$input['nocm'],'result'=>$result,'lookupError'=>$error])->header('Cache-Control','private, no-store');
     }
-    // Jhon | 2026-12-04 11:33 WITA | TAMBAH: update eksplisit dari modal, grant sesi dan tanpa retry otomatis; tanpa isian alasan.
+    // Jhon | 2026-12-04 11:33 WITA | TAMBAH: update eksplisit dari modal, grant sesi dan tanpa retry otomatis; alasan petugas wajib untuk audit.
     public function updateClosing(\Illuminate\Http\Request $request, \App\Services\ToolsItSimrsClient $client)
     {
         foreach (['tglpulang','tglclosing'] as $field) {
@@ -40,12 +40,14 @@ class ToolsItController extends Controller
                 $request->merge([$field=>$value]);
             }
         }
-        $input = $request->validate(['edit_token'=>'required|string|max:4096','tglpulang'=>'required|date_format:Y-m-d H:i:s','tglclosing'=>'required|date_format:Y-m-d H:i:s']);
+        // Jhon | 2026-12-04 11:59 WITA | UBAH: wajibkan alasan nonkosong dan teruskan ke audit API.
+        $request->merge(['reason'=>is_string($request->input('reason')) ? trim($request->input('reason')) : $request->input('reason')]);
+        $input = $request->validate(['reason'=>'required|string|max:1000','edit_token'=>'required|string|max:4096','tglpulang'=>'required|date_format:Y-m-d H:i:s','tglclosing'=>'required|date_format:Y-m-d H:i:s']);
         try { $grant = \App\Services\ToolsItClosingGrant::read($input['edit_token'],$request->session()->getId(),(string)$request->session()->get('monitoring_auth.id')); }
         catch (\Throwable $e) { return response()->json(['message'=>'Izin edit tidak valid atau kedaluwarsa. Cari ulang data.'],422); }
         try {
             $result = $client->updateClosing(['norec'=>$grant['norec'],'expected_tglregistrasi'=>$grant['tglregistrasi'],'expected_tglpulang'=>$grant['tglpulang'],
-                'tglpulang'=>$input['tglpulang'],'tglclosing'=>$input['tglclosing'],'actor_id'=>(string)$request->session()->get('monitoring_auth.id')]);
+                'tglpulang'=>$input['tglpulang'],'tglclosing'=>$input['tglclosing'],'reason'=>$input['reason'],'actor_id'=>(string)$request->session()->get('monitoring_auth.id')]);
         } catch (\Throwable $e) {
             $message = $e instanceof \RuntimeException ? $e->getMessage() : 'Permintaan belum berhasil. Cari ulang untuk memeriksa status sebelum mencoba lagi.';
             return response()->json(['message'=>$message],in_array($e->getCode(),[409,422],true) ? $e->getCode() : 503);
